@@ -323,8 +323,11 @@ person with a very big brain, starting in the middle of a gridded arena full of 
   their distance and lob orbs (500; orbs 50). A wave ends when the Ticks and Spitters are gone.
 - Strays wander in at random and slip away after a few seconds. Walk over one for 1,000, then
   2,000, 3,000, 4,000 and 5,000 each for the rest of the wave.
-- Every wave brings a few more robots and a little more speed. Lose a life and you start again in
-  the middle, with the robots that are left scattered away from you. Another life every 25,000.
+- Every wave brings a few more robots, all 10% faster than the last wave's (up to double speed by
+  wave 11). Clearing a wave teleports you to the next board: coloured rectangles stream out from
+  you as you shrink away, then rush back in to the middle, where you and the new robots fade in.
+- Lose a life and you start again in the middle, with the robots that are left scattered away from
+  you. Another life every 25,000.
 
 Tunable: robot speed, crowd, shots on screen, how often strays appear, lives.
 

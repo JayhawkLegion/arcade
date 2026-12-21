@@ -2346,7 +2346,7 @@ button.act:disabled{opacity:.45; cursor:default}
       <div class="knob">
         <label for="eSpeed"><span class="name">Robot speed</span><span class="val" id="vESpeed">3</span></label>
         <input type="range" id="eSpeed" min="1" max="5" step="1" value="3">
-        <p class="note">How fast they hop and lumber at you. Each wave adds 6%.</p>
+        <p class="note">How fast they hop and lumber at you. Each wave adds 10%, up to double.</p>
       </div>
       <div class="knob">
         <label for="eCrowd"><span class="name">Crowd</span><span class="val" id="vECrowd">3</span></label>
@@ -2388,7 +2388,7 @@ button.act:disabled{opacity:.45; cursor:default}
     </div>
     <div>
       <h3>The robots</h3>
-      <p>Ticks hop straight at you (<code>100</code>). Pylons stand and crackle (<code>25</code>). Bruisers can't be destroyed, only shoved back, and they trample strays. Spitters keep their distance and lob orbs (<code>500</code>, orbs <code>50</code>). Clear the Ticks and Spitters to end the wave.</p>
+      <p>Ticks hop straight at you (<code>100</code>). Pylons stand and crackle (<code>25</code>). Bruisers can't be destroyed, only shoved back, and they trample strays. Spitters keep their distance and lob orbs (<code>500</code>, orbs <code>50</code>). Clear the Ticks and Spitters to end the wave and warp to the next board, where they're all 10% faster.</p>
     </div>
     <div>
       <h3>Strays</h3>
@@ -14596,6 +14596,8 @@ window.ARCADE = (function(){
     ctx.drawImage(img, -w / 2, -h / 2, w, h);
     ctx.restore();
   }
+  /* the teleport between boards: rectangles stream out from you, then rush in to where you land */
+  var WARP_HALF = 1, WARP_COLS = ["#ff4f8b", "#ffd84a", "#7fe7ff", "#7ee04f", "#c77dff", "#ff8a3c"];
   var RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   var stage = document.getElementById("eStage");
@@ -14618,7 +14620,7 @@ window.ARCADE = (function(){
   } catch(e){}
 
   function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
-  function speedMult(){ return (0.7 + 0.1 * cfg.speed) * Math.min(1.6, 1 + 0.06 * (g.wave - 1)); }
+  function speedMult(){ return (0.7 + 0.1 * cfg.speed) * Math.min(2, 1 + 0.1 * (g.wave - 1)); }      /* 10% faster every wave, up to double */
   function strayGap(){ return (14 - 2 * cfg.strays) * (0.7 + Math.random() * 0.6); }
 
   /* ---------- a wave: a few more robots every time ---------- */
@@ -14654,7 +14656,7 @@ window.ARCADE = (function(){
 
   function newGame(){
     var st = {phase:"ready", score:0, lives:cfg.lives, wave:1, t:0, p:null, enemies:[], shots:[], orbs:[], strays:[], saved:0, strayCd:3,
-              fireCd:0, kills:0, sparks:[], rings:[], pops:[], banner:null, pause:0, nextExtra:EXTRA_AT};
+              fireCd:0, kills:0, warp:null, sparks:[], rings:[], pops:[], banner:null, pause:0, nextExtra:EXTRA_AT};
     return st;
   }
 
@@ -14877,8 +14879,10 @@ window.ARCADE = (function(){
     if(g.phase === "ready" || g.phase === "over") return;
     if(g.phase === "dying"){ g.pause -= dt; if(g.pause <= 0){ if(g.lives <= 0) over(); else respawn(); } return; }
     if(g.phase === "cleared"){
-      g.pause -= dt;
-      if(g.pause <= 0){ g.wave++; popStat("eWave"); spawnWave(g.wave); g.phase = "playing"; syncHUD(); }
+      /* halfway through the warp the next board is laid out; it fades in, frozen, as the rectangles close */
+      g.pause -= dt; g.warp.t += dt;
+      if(!g.warp.swapped && g.warp.t >= WARP_HALF){ g.warp.swapped = true; g.wave++; popStat("eWave"); spawnWave(g.wave); syncHUD(); }
+      if(g.pause <= 0){ g.warp = null; g.phase = "playing"; syncHUD(); }
       return;
     }
 
@@ -14924,7 +14928,8 @@ window.ARCADE = (function(){
     }
 
     if(robotsLeft() === 0){
-      g.phase = "cleared"; g.pause = 2; g.orbs = []; g.shots = [];
+      g.phase = "cleared"; g.pause = 2 * WARP_HALF; g.orbs = []; g.shots = [];
+      g.warp = {t:0, x:p.x, y:p.y, swapped:false};
       g.banner = {text:"Wave " + (g.wave + 1), sub:"more of them, and faster", t:2};
     }
   }
@@ -14954,12 +14959,28 @@ window.ARCADE = (function(){
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     ctx.setTransform(dpr * w / W, 0, 0, dpr * w / W, 0, 0);
   }
-  function drawHero(p){
+  function drawWarp(w){
+    var out = w.t < WARP_HALF, f = out ? w.t / WARP_HALF : Math.min(1, (w.t - WARP_HALF) / WARP_HALF);
+    var cx = out ? w.x : W / 2, cy = out ? w.y : (TOP + H) / 2;
+    var rx = Math.max(cx, W - cx), ry = Math.max(cy - TOP, H - cy);      /* big enough to reach every edge from here */
+    ctx.save(); ctx.beginPath(); ctx.rect(0, TOP, W, H - TOP); ctx.clip();
+    ctx.lineWidth = 0.9;
+    for(var k = 0; k < 9; k++){
+      var ph = (f * 1.6 + k / 9) % 1, sz = out ? ph : 1 - ph;            /* outward on the way out, inward on the way in */
+      ctx.globalAlpha = 0.85 * (1 - sz * 0.55);
+      ctx.strokeStyle = WARP_COLS[(k + Math.floor(w.t * 14)) % WARP_COLS.length];
+      ctx.strokeRect(cx - rx * sz, cy - ry * sz, 2 * rx * sz, 2 * ry * sz);
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  function drawHero(p, sc){
+    if(sc !== undefined){ ctx.save(); ctx.translate(p.x, p.y); ctx.scale(Math.max(0.02, sc), Math.max(0.02, sc)); ctx.translate(-p.x, -p.y); }
     drawSprite("hero", Math.floor(p.walk * 7) % 2, p.x, p.y, p.look || 1);
     /* the glow it fires from */
     ctx.fillStyle = PAL.shot; ctx.globalAlpha = 0.85;
     ctx.fillRect(p.x + p.fx * (PLAYER_R - 0.8) - 0.55, p.y + p.fy * (PLAYER_R - 0.8) - 0.95, 1.1, 1.1);
     ctx.globalAlpha = 1;
+    if(sc !== undefined) ctx.restore();
   }
   function drawEnemy(e){
     if(e.kind === "tick") drawSprite("tick", Math.hypot(e.hx - e.x, e.hy - e.y) > 0.3 ? 1 : 0, e.x, e.y - (Math.hypot(e.hx - e.x, e.hy - e.y) > 0.3 ? 0.5 : 0), e.face);
@@ -14984,8 +15005,13 @@ window.ARCADE = (function(){
     for(i = 0; i * 10 <= H - TOP; i++) ctx.fillRect(0, TOP + i * 10 - 0.1, W, 0.2);
     ctx.fillStyle = "rgba(127,231,255,0.18)"; ctx.fillRect(0, TOP - 0.2, W, 0.4);
     if(g.phase !== "ready"){
-      for(i = 0; i < g.strays.length; i++) drawStray(g.strays[i]);
+      /* in a warp the old board fades out and the new one fades in, and you shrink away and grow back */
+      var wp = g.phase === "cleared" && g.warp, wf = 1;
+      if(wp){ wf = wp.t < WARP_HALF ? 1 - wp.t / WARP_HALF : Math.min(1, (wp.t - WARP_HALF) / WARP_HALF); drawWarp(wp); }
+      for(i = 0; i < g.strays.length; i++){ ctx.globalAlpha = wf; drawStray(g.strays[i]); }
+      ctx.globalAlpha = wf;
       for(i = 0; i < g.enemies.length; i++) drawEnemy(g.enemies[i]);
+      ctx.globalAlpha = 1;
       ctx.fillStyle = PAL.orb;
       for(i = 0; i < g.orbs.length; i++){ ctx.globalAlpha = 0.55 + 0.45 * Math.sin(g.t * 20 + i); ctx.fillRect(g.orbs[i].x - 1.1, g.orbs[i].y - 1.1, 2.2, 2.2); }
       ctx.globalAlpha = 1;
@@ -14995,7 +15021,8 @@ window.ARCADE = (function(){
         ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx / bl * 2.4, b.y - b.vy / bl * 2.4); ctx.stroke();
       }
       var p = g.p;
-      if(p && g.phase !== "dying" && g.phase !== "over" && !(p.inv > 0 && Math.floor(p.inv * 10) % 2 === 0)) drawHero(p);
+      if(wp) drawHero(p, wf);
+      else if(p && g.phase !== "dying" && g.phase !== "over" && !(p.inv > 0 && Math.floor(p.inv * 10) % 2 === 0)) drawHero(p);
     } else drawHero({x:W / 2, y:(TOP + H) / 2, fx:0, fy:-1, walk:0});
 
     for(i = 0; i < g.rings.length; i++){
