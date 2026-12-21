@@ -1,6 +1,6 @@
 # Arcade
 
-Seventeen small arcade games that run in a browser, built to be played with one thumb on a phone.
+Eighteen small arcade games that run in a browser, built to be played with one thumb on a phone.
 
 Everything lives in **one self-contained `index.html`** — no build step, no package manager,
 no dependencies. The only thing fetched from the network is a Google Fonts stylesheet, and
@@ -8,7 +8,7 @@ the games play fine without it in fallback fonts.
 
 ## The games
 
-A menu offers all seventeen, each card showing the shared top score and initials under its picture.
+A menu offers all eighteen, each card showing the shared top score and initials under its picture.
 Picking a game, from its card or from the ☰ menu in the top-left corner, opens it **full screen**:
 the board fills the screen under a slim bar holding the ☰ games menu, `← Games` and an
 `Exit full screen` toggle that brings the settings back.
@@ -308,6 +308,25 @@ monsters waiting in tunnels of their own.
   20,000.
 
 Tunable: monster speed, monsters, ghosting, rocks, lives.
+
+### Cortex
+
+An original arena shooter in the spirit of the early-80s robot-arena games. You are a big pink
+brain that starts in the middle of a gridded arena full of robots.
+
+- Drag anywhere to walk (a stick that follows your thumb); you fire the way you walk for as long
+  as your thumb is down, and keep firing the last way you went when you stand still. Up to six
+  shots fly at once, and they wrap round the sides, top and bottom until they run out. Arrow keys
+  walk and fire; Space fires standing still.
+- Ticks hop straight at you (100). Pylons stand and crackle (25). Bruisers, from wave 2, can't be
+  destroyed, only shoved back by your shots, and they trample strays. Spitters, from wave 3, keep
+  their distance and lob orbs (500; orbs 50). A wave ends when the Ticks and Spitters are gone.
+- Strays wander in at random and slip away after a few seconds. Walk over one for 1,000, then
+  2,000, 3,000, 4,000 and 5,000 each for the rest of the wave.
+- Every wave brings a few more robots and a little more speed. Lose a life and you start again in
+  the middle, with the robots that are left scattered away from you. Another life every 25,000.
+
+Tunable: robot speed, crowd, shots on screen, how often strays appear, lives.
 
 ## High scores
 
