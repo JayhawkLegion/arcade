@@ -311,13 +311,13 @@ Tunable: monster speed, monsters, ghosting, rocks, lives.
 
 ### Cortex
 
-An original arena shooter in the spirit of the early-80s robot-arena games. You are a big pink
-brain that starts in the middle of a gridded arena full of robots.
+An original arena shooter in the spirit of the early-80s robot-arena games. You are a little
+person with a very big brain, starting in the middle of a gridded arena full of robots.
 
 - Drag anywhere to walk (a stick that follows your thumb); you fire the way you walk for as long
   as your thumb is down, and keep firing the last way you went when you stand still. Up to six
-  shots fly at once, and they wrap round the sides, top and bottom until they run out. Arrow keys
-  walk and fire; Space fires standing still.
+  shots fly at once, and a shot that leaves the arena is gone. Arrow keys walk and fire; Space
+  fires standing still. Everything is drawn as chunky pixel sprites.
 - Ticks hop straight at you (100). Pylons stand and crackle (25). Bruisers, from wave 2, can't be
   destroyed, only shoved back by your shots, and they trample strays. Spitters, from wave 3, keep
   their distance and lob orbs (500; orbs 50). A wave ends when the Ticks and Spitters are gone.
