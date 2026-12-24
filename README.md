@@ -1,6 +1,6 @@
 # Arcade
 
-Eighteen small arcade games that run in a browser, built to be played with one thumb on a phone.
+Nineteen small arcade games that run in a browser, built to be played with one thumb on a phone.
 
 Everything lives in **one self-contained `index.html`** — no build step, no package manager,
 no dependencies. The only thing fetched from the network is a Google Fonts stylesheet, and
@@ -8,7 +8,7 @@ the games play fine without it in fallback fonts.
 
 ## The games
 
-A menu offers all eighteen, each card showing the shared top score and initials under its picture.
+A menu offers all nineteen, each card showing the shared top score and initials under its picture.
 Picking a game, from its card or from the ☰ menu in the top-left corner, opens it **full screen**:
 the board fills the screen under a slim bar holding the ☰ games menu, `← Games` and an
 `Exit full screen` toggle that brings the settings back.
@@ -319,7 +319,8 @@ person with a very big brain, starting in the middle of a gridded arena full of 
   shots fly at once, and a shot that leaves the arena is gone. Arrow keys walk and fire; Space
   fires standing still. Everything is drawn as chunky pixel sprites.
 - Ticks hop straight at you (100). Pylons stand and crackle (25). Bruisers, from wave 2, can't be
-  destroyed, only shoved back by your shots, and they trample strays. Spitters, from wave 3, keep
+  destroyed, only shoved back by your shots, and they trample strays; they start at half pace and
+  catch up with the other robots by wave 7. Spitters, from wave 3, keep
   their distance and lob orbs (500; orbs 50). A wave ends when the Ticks and Spitters are gone.
 - Strays wander in at random and slip away after a few seconds. Walk over one for 1,000, then
   2,000, 3,000, 4,000 and 5,000 each for the rest of the wave.
@@ -330,6 +331,27 @@ person with a very big brain, starting in the middle of a gridded arena full of 
   you. Another life every 25,000.
 
 Tunable: robot speed, crowd, shots on screen, how often strays appear, lives.
+
+### Lemonade Rush
+
+An original bar-serving game in the spirit of the early-80s soda-fountain classics. Four bars run
+down the screen; thirsty customers come in at the doors on the right and walk up the bars toward
+you on the left, and one lemonade tap sits at the top.
+
+- Tap a row to go there. Stand at the tap and a glass fills in under half a second; tap a bar and
+  you hop down to it and the glass slides away as you arrive. Tap the bar you're at to slide
+  another. On a keyboard, Up and Down move a row and Space slides.
+- The first customer up the bar catches it (50) and is knocked back a little; one knocked right out
+  of the door leaves happy at once. Otherwise they drink and send the empty sliding back. Be at the
+  end of that bar to catch it (100). Every happy customer who walks out pays 100.
+- You lose a life if an empty smashes at your end, a full glass slides off past the door with no
+  one to catch it, or a customer reaches your end of the bar. The bars are then cleared and anyone
+  still waiting comes back in later.
+- Each level brings more customers (8 on level 1, three more each level), walking 12% faster, and
+  more of them staying for a second or third drink (dots over their heads), from none on level 1 to
+  about half by level 5. Clear a level for a 500 bonus plus 100 a level. Another life every 20,000.
+
+Tunable: customer speed, crowd, slide speed, thirst, lives.
 
 ## High scores
 
