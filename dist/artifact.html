@@ -2393,7 +2393,7 @@ button.act:disabled{opacity:.45; cursor:default}
       <div class="knob">
         <label for="pSpeed"><span class="name">Customer speed</span><span class="val" id="vPSpeed">3</span></label>
         <input type="range" id="pSpeed" min="1" max="5" step="1" value="3">
-        <p class="note">How fast customers walk up the bar. Each level adds 12%.</p>
+        <p class="note">How fast customers walk up the bar. Each level adds 5%.</p>
       </div>
       <div class="knob">
         <label for="pCrowd"><span class="name">Crowd</span><span class="val" id="vPCrowd">3</span></label>
@@ -2424,7 +2424,7 @@ button.act:disabled{opacity:.45; cursor:default}
       <button class="act" id="pFitBtn">Fit screen</button>
       <button class="act" id="pReset">Reset settings</button>
       <button class="act" id="pClear">Clear record</button>
-      <span class="keys">&uarr; &darr; or W S to move &middot; Space to slide a glass</span>
+      <span class="keys">&uarr; &darr; to change bars &middot; &rarr; &larr; along a bar &middot; Space to slide a glass</span>
     </div>
   </section>
 
@@ -2435,7 +2435,7 @@ button.act:disabled{opacity:.45; cursor:default}
     </div>
     <div>
       <h3>Catch the empties</h3>
-      <p>After a drink, the empty comes sliding back. Be at the end of that bar to catch it (<code>100</code>) or it smashes. A full glass that reaches the door with no one to catch it smashes too. Every happy customer who leaves pays <code>100</code>.</p>
+      <p>After a drink, the empty comes sliding back. Be at the end of that bar to catch it (<code>100</code>), or walk out to meet it, or it smashes. A full glass that reaches the door with no one to catch it smashes too. Every happy customer who leaves pays <code>100</code>. Some leave a tip on the bar: empty-handed, tap further along your bar to walk out and grab it (<code>250</code>) before it's gone. Tap any other row and you dash straight back.</p>
     </div>
     <div>
       <h3>Rush hour</h3>
@@ -15229,6 +15229,8 @@ window.ARCADE = (function(){
   "use strict";
   var W = 100, H = 150, TOP = 36;
   var TAP_Y = 50, BAR_Y = [70, 92, 114, 136], BAR_L = 16, BAR_R = 94, SERVER_X = 9;   /* bar tops; you work the left end */
+  var WALK_SPEED = 60, RETURN_SPEED = 220, STATION = BAR_L + 10;       /* walk out along a bar slowly, dash back fast */
+  var TIP = 250, TIP_CHANCE = 0.25, TIP_LIFE = 7;
   var FILL_TIME = 0.4, MOVE_SPEED = 200, GLASS_BASE = 58, EMPTY_BASE = 24, PUSH = 14, DRINK_TIME = 1.1, EXTRA_AT = 20000;
   var PTS = {serve:50, happy:100, catchEmpty:100};
   var LOOKS = {hair:["#5a3a22", "#1a1a1a", "#e0b44a", "#b5452a", "#8a8a8a"], skin:["#f2c9a0", "#d9a274", "#8d5a3b", "#c58c5c"],
@@ -15285,29 +15287,32 @@ window.ARCADE = (function(){
   function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
   function sgn(v){ return v > 0 ? 1 : v < 0 ? -1 : 0; }
   function slotY(s){ return s === 0 ? TAP_Y : BAR_Y[s - 1]; }
-  function at(s){ return g.p.slot === s && g.p.y === slotY(s); }
-  function levelMult(){ return Math.min(2.8, 1 + 0.12 * (g.level - 1)); }
+  function at(s){ return g.p.slot === s && g.p.y === slotY(s) && g.p.x === SERVER_X; }    /* at the end of that bar (or the tap) */
+  function onRow(bar){ return g.p.slot === bar + 1 && g.p.y === slotY(bar + 1); }           /* anywhere along that bar */
+  function freshServer(){ return {slot:0, y:TAP_Y, x:SERVER_X, target:0, tx:SERVER_X, full:false, fill:0, autoServe:false, walk:0}; }
+  function levelMult(){ return Math.min(2.2, 1 + 0.05 * (g.level - 1)); }       /* 5% quicker a level */
   function custSpeed(){ return 4 * (0.7 + 0.1 * cfg.speed) * levelMult(); }
   function glassSpeed(){ return GLASS_BASE * (0.7 + 0.1 * cfg.glass); }
-  function emptySpeed(){ return EMPTY_BASE * (0.7 + 0.1 * cfg.glass) * Math.min(1.6, 1 + 0.06 * (g.level - 1)); }
-  function spawnGap(){ return Math.max(0.8, 4.2 - 0.3 * (g.level - 1)) * (0.7 + Math.random() * 0.6); }
-  function levelCount(n){ return Math.max(3, Math.round((5 + 3 * n) * (0.6 + 0.2 * (cfg.crowd - 1)))); }
+  function emptySpeed(){ return EMPTY_BASE * (0.7 + 0.1 * cfg.glass) * Math.min(1.5, 1 + 0.03 * (g.level - 1)); }
+  function spawnGap(){ return Math.max(0.9, 4.2 - 0.15 * (g.level - 1)) * (0.7 + Math.random() * 0.6); }
+  function levelCount(n){ return Math.max(3, Math.round((6 + 2 * n) * (0.6 + 0.2 * (cfg.crowd - 1)))); }
   /* how many drinks a customer wants: one at first, and more of them come back for another as the levels go on */
+  function thirstChance(){ return Math.min(0.6, 0.08 * (g.level - 1)) * (0.6 + 0.2 * (cfg.thirst - 1)); }
   function thirstRoll(){
-    var p = Math.min(0.6, 0.12 * (g.level - 1)) * (0.6 + 0.2 * (cfg.thirst - 1));
+    var p = thirstChance();
     if(Math.random() >= p) return 1;
     return Math.random() < p * 0.5 ? 3 : 2;                              /* a third drink only for someone already staying for a second */
   }
   function pick(list){ return list[(Math.random() * list.length) | 0]; }
 
   function newGame(){
-    return {phase:"ready", score:0, lives:cfg.lives, level:1, t:0, p:{slot:0, y:TAP_Y, target:0, full:false, fill:0, autoServe:false, walk:0},
+    return {phase:"ready", score:0, lives:cfg.lives, level:1, t:0, p:freshServer(), tips:[],
             cust:[], glasses:[], toSpawn:0, spawnCd:0, served:0, kills:0, mark:null, why:"",
             sparks:[], pops:[], banner:null, pause:0, nextExtra:EXTRA_AT};
   }
   function startLevel(){
-    g.cust = []; g.glasses = []; g.toSpawn = levelCount(g.level); g.spawnCd = 1.2; g.mark = null;
-    g.p = {slot:0, y:TAP_Y, target:0, full:false, fill:0, autoServe:false, walk:0};
+    g.cust = []; g.glasses = []; g.tips = []; g.toSpawn = levelCount(g.level); g.spawnCd = 1.2; g.mark = null;
+    g.p = freshServer();
   }
   function spawnCustomer(){
     var free = [0, 1, 2, 3].filter(function(b){ return !g.cust.some(function(c){ return c.bar === b && c.x > BAR_R - 10; }); });
@@ -15362,26 +15367,41 @@ window.ARCADE = (function(){
     p.full = false;
     return true;
   }
-  function goTo(s, auto){
+  /* go to row s: to the end of it, or (x given) out along it; a glass slides when you reach the end with auto */
+  function goTo(s, auto, x){
     var p = g.p;
     if(g.phase !== "playing") return;
-    if(s === p.slot && at(s)){ if(s > 0) serve(); return; }
-    p.target = s; p.autoServe = !!auto && s > 0;
+    var tx = s > 0 && x !== undefined ? clamp(x, SERVER_X, BAR_R - 6) : SERVER_X;
+    if(tx === SERVER_X && at(s)){ if(s > 0 && auto) serve(); return; }
+    p.target = s; p.tx = tx; p.autoServe = !!auto && s > 0 && tx === SERVER_X;
+  }
+  /* a tap: another row takes you to its end; on your own bar, a glass in hand slides, otherwise you walk out to where you tapped */
+  function tapAt(q){
+    var p = g.p, s = slotAt(q.y);
+    if(s === 0 || s !== p.target || p.full){ goTo(s, true); return; }
+    goTo(s, false, q.x >= STATION ? q.x : SERVER_X);
   }
   stage.addEventListener("pointerdown", function(e){
     e.preventDefault();
     try { stage.setPointerCapture(e.pointerId); } catch(err){}
     if(primary()) return;
     var q = ptW(e);
-    if(q) goTo(slotAt(q.y), true);
+    if(q) tapAt(q);
   });
   window.addEventListener("keydown", function(e){
     if(!live) return;
     var k = e.key;
     if(k === "ArrowUp" || k === "w" || k === "W"){ e.preventDefault(); goTo(Math.max(0, g.p.target - 1), false); }
     if(k === "ArrowDown" || k === "s" || k === "S"){ e.preventDefault(); goTo(Math.min(4, g.p.target + 1), false); }
+    if((k === "ArrowRight" || k === "d" || k === "D") && g.p.target > 0 && !g.p.full){ e.preventDefault(); goTo(g.p.target, false, BAR_R - 6); }   /* like a tap: empty-handed only */
+    if(k === "ArrowLeft" || k === "a" || k === "A"){ e.preventDefault(); goTo(g.p.target, false); }
     if(k === " " || k === "Enter"){ e.preventDefault(); if(!primary()) serve(); }
     if(k === "Escape" && document.body.classList.contains("fit")) setFit(false);
+  });
+  window.addEventListener("keyup", function(e){
+    if(!live || !g) return;
+    var k = e.key, p = g.p;
+    if((k === "ArrowRight" || k === "d" || k === "D") && p.target > 0 && p.slot === p.target) p.tx = p.x;      /* stop where you are */
   });
 
   /* ---------- losing a server ---------- */
@@ -15395,10 +15415,16 @@ window.ARCADE = (function(){
   function resetBars(){
     /* anyone still waiting or drinking comes back in again later; the bars and the floor are cleared */
     g.toSpawn += g.cust.filter(function(c){ return c.state !== "leave"; }).length;
-    g.cust = []; g.glasses = []; g.mark = null; g.spawnCd = 1.5;
-    g.p = {slot:0, y:TAP_Y, target:0, full:false, fill:0, autoServe:false, walk:0};
+    g.cust = []; g.glasses = []; g.tips = []; g.mark = null; g.spawnCd = 1.5;
+    g.p = freshServer();
     g.phase = "playing";
     syncHUD();
+  }
+  /* some customers leave money on the bar part way down, for a while */
+  function dropTip(c){
+    if(c.x < BAR_L + 20 || g.tips.some(function(t){ return t.bar === c.bar; })) return false;
+    g.tips.push({bar:c.bar, x:Math.min(c.x - 1, BAR_R - 6), t:TIP_LIFE});
+    return true;
   }
   function happy(c){ g.served++; addScore(PTS.happy, Math.min(c.x, BAR_R - 2), BAR_Y[c.bar] - 12); }
 
@@ -15422,13 +15448,22 @@ window.ARCADE = (function(){
       return;
     }
 
-    /* you: hop between the tap and the bars */
-    var ty = slotY(p.target);
-    if(p.y !== ty){
+    /* you: changing rows from out along a bar, you dash back to the end and across at once, so a walk out never strands you */
+    if(p.x === undefined){ p.x = SERVER_X; p.tx = SERVER_X; }
+    var ty = slotY(p.target), moving = false;
+    if(p.slot !== p.target || p.y !== ty){
+      if(p.x > SERVER_X) p.x = Math.max(SERVER_X, p.x - RETURN_SPEED * dt);
       var d = ty - p.y;
-      p.y += sgn(d) * Math.min(Math.abs(d), MOVE_SPEED * dt); p.walk += dt;
-      if(p.y === ty){ p.slot = p.target; if(p.autoServe) serve(); p.autoServe = false; }
-    } else p.slot = p.target;
+      p.y += sgn(d) * Math.min(Math.abs(d), MOVE_SPEED * dt);
+      if(p.y === ty) p.slot = p.target;
+      moving = true;
+    } else if(p.x !== p.tx){
+      var dx = p.tx - p.x;
+      p.x += sgn(dx) * Math.min(Math.abs(dx), (dx < 0 ? RETURN_SPEED : WALK_SPEED) * dt);
+      moving = true;
+    }
+    if(moving) p.walk += dt;
+    if(p.autoServe && at(p.target)){ serve(); p.autoServe = false; }
     if(at(0) && !p.full){ p.fill += dt / FILL_TIME; if(p.fill >= 1){ p.full = true; p.fill = 0; } }
     else if(!at(0)) p.fill = 0;
 
@@ -15452,6 +15487,7 @@ window.ARCADE = (function(){
         c.t -= dt;
         if(c.t <= 0){
           g.glasses.push({bar:c.bar, x:c.x - 3, full:false});
+          if(Math.random() < TIP_CHANCE) dropTip(c);
           c.thirst--;
           c.state = c.thirst > 0 ? "walk" : "leave";
         }
@@ -15475,11 +15511,21 @@ window.ARCADE = (function(){
         } else if(gl.x >= BAR_R + 2){ lose("spill", BAR_R, BAR_Y[gl.bar] - 2); return; }     /* off the end, past the door */
       } else {
         gl.x -= emptySpeed() * dt;
-        if(gl.x <= BAR_L + 1){
-          if(at(gl.bar + 1)){ addScore(PTS.catchEmpty, BAR_L + 4, BAR_Y[gl.bar] - 10); spark(BAR_L + 1, BAR_Y[gl.bar] - 2, 6, PAL.glass); g.glasses.splice(i, 1); }
+        /* caught at the end of the bar, or by walking out to meet it */
+        var reach = onRow(gl.bar) ? Math.max(BAR_L + 1, p.x + 2.5) : BAR_L + 1;
+        if(gl.x <= reach){
+          if(onRow(gl.bar)){ addScore(PTS.catchEmpty, Math.max(BAR_L + 4, p.x + 3), BAR_Y[gl.bar] - 10); spark(gl.x, BAR_Y[gl.bar] - 2, 6, PAL.glass); g.glasses.splice(i, 1); }
           else { lose("smash", BAR_L, BAR_Y[gl.bar] - 2); return; }
         }
       }
+    }
+
+    /* tips: grab them by walking out along that bar */
+    for(i = g.tips.length - 1; i >= 0; i--){
+      var tp = g.tips[i];
+      tp.t -= dt;
+      if(onRow(tp.bar) && Math.abs(p.x - tp.x) < 3){ addScore(TIP, tp.x, BAR_Y[tp.bar] - 10); spark(tp.x, BAR_Y[tp.bar] - 2, 12, PAL.gold); g.tips.splice(i, 1); }
+      else if(tp.t <= 0) g.tips.splice(i, 1);
     }
 
     if(g.toSpawn === 0 && !g.cust.length && !g.glasses.length){
@@ -15540,9 +15586,20 @@ window.ARCADE = (function(){
   }
   function drawServer(p){
     var moving = p.y !== slotY(p.target);
-    drawSprite("server", moving ? Math.floor(p.walk * 10) % 2 : 0, SERVER_X, p.y - 5.2, 1);
-    if(p.full) drawGlass(SERVER_X + 5.2, p.y - 2.6, true);
+    var px = p.x === undefined ? SERVER_X : p.x;
+    moving = moving || px !== (p.tx === undefined ? SERVER_X : p.tx);
+    drawSprite("server", moving ? Math.floor(p.walk * 10) % 2 : 0, px, p.y - 5.2, 1);
+    if(p.full) drawGlass(px + 5.2, p.y - 2.6, true);
     else if(at(0) && p.fill > 0) drawGlass(16.3, TAP_Y - 0.4, false, p.fill);       /* filling under the spout */
+  }
+  function drawTip(tp){
+    if(tp.t < 2 && Math.floor(tp.t * 8) % 2 === 0) return;
+    var y = BAR_Y[tp.bar] - 0.6;
+    ctx.fillStyle = "#3f9e4a"; ctx.fillRect(tp.x - 1.9, y - 1.4, 3.2, 1.4);
+    ctx.fillStyle = "#7ee04f"; ctx.fillRect(tp.x - 1.6, y - 1.15, 2.6, 0.9);
+    ctx.fillStyle = "#3f9e4a"; ctx.fillRect(tp.x - 0.55, y - 1.05, 0.5, 0.7);
+    ctx.fillStyle = PAL.gold; ctx.beginPath(); ctx.arc(tp.x + 1.8, y - 0.8, 0.8, 0, Math.PI * 2); ctx.arc(tp.x + 2.4, y - 1.6, 0.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff8c9"; ctx.globalAlpha = 0.5 + 0.5 * Math.sin(g.t * 9); ctx.fillRect(tp.x + 2.2, y - 2.0, 0.4, 0.4); ctx.globalAlpha = 1;
   }
   function drawCustomer(c){
     var y = BAR_Y[c.bar] - 4.2 + (c.state === "walk" ? Math.abs(Math.sin(c.bob * 6)) * -0.5 : 0);     /* the counter hides their legs */
@@ -15568,6 +15625,8 @@ window.ARCADE = (function(){
     drawTap();
     /* customers stand behind the bars, so the counters go on top of them */
     for(i = 0; i < g.cust.length; i++) drawCustomer(g.cust[i]);
+    var behind = g.phase === "playing" || g.phase === "cleared" ? g.p.x > BAR_L - 1 : false;      /* out along a bar you're behind the counter */
+    if(behind) drawServer(g.p);
     for(k = 0; k < 4; k++){
       var cy = BAR_Y[k];
       ctx.fillStyle = PAL.counterFront; ctx.fillRect(BAR_L, cy, BAR_R - BAR_L, 4);
@@ -15575,9 +15634,10 @@ window.ARCADE = (function(){
       ctx.fillStyle = PAL.counterEdge; ctx.fillRect(BAR_L, cy - 0.6, BAR_R - BAR_L, 0.35);
       ctx.fillStyle = "rgba(0,0,0,0.25)"; for(i = BAR_L + 6; i < BAR_R; i += 9) ctx.fillRect(i, cy + 1.4, 0.5, 2.2);
     }
+    for(i = 0; i < g.tips.length; i++) drawTip(g.tips[i]);
     for(i = 0; i < g.glasses.length; i++){ var gl = g.glasses[i]; drawGlass(gl.x, BAR_Y[gl.bar] - 0.6, gl.full); }
-    if(g.phase !== "ready" && g.phase !== "dying") drawServer(g.p);
-    else if(g.phase === "ready") drawServer({slot:0, y:TAP_Y, target:0, full:false, fill:0, walk:0});
+    if(g.phase !== "ready" && g.phase !== "dying" && !behind) drawServer(g.p);
+    else if(g.phase === "ready") drawServer(freshServer());
     if(g.mark){ ctx.fillStyle = PAL.glass; for(i = 0; i < 6; i++) ctx.fillRect(g.mark.x - 2 + i * 0.8, g.mark.y + 1 + (i % 2) * 0.6, 0.6, 0.6); }
 
     for(i = 0; i < g.sparks.length; i++){
@@ -15613,7 +15673,7 @@ window.ARCADE = (function(){
     if(g.phase === "ready"){
       overlay.hidden = false;
       card.innerHTML = '<h2>Pour it on</h2>' +
-        '<p>Tap a row to go there. Wait at the tap up top while a glass fills, then tap a bar and it slides down to the customer. Catch every empty that comes back, and don\u2019t let anyone reach your end.</p>' +
+        '<p>Tap a row to go there. Wait at the tap up top while a glass fills, then tap a bar and it slides down to the customer. Catch every empty that comes back, and don\u2019t let anyone reach your end. Empty-handed, tap further along your bar to walk out for a tip.</p>' +
         '<span class="cue">Tap to start</span>';
     } else if(g.phase === "over"){
       overlay.hidden = false;
@@ -15627,7 +15687,7 @@ window.ARCADE = (function(){
     document.getElementById("poLeft").textContent = g.phase === "ready" ? levelCount(1) : g.toSpawn + g.cust.length;
     document.getElementById("poServed").textContent = g.served;
     document.getElementById("poSpeed").textContent = custSpeed().toFixed(1);
-    document.getElementById("poThirst").textContent = Math.round(Math.min(0.6, 0.12 * (g.level - 1)) * (0.6 + 0.2 * (cfg.thirst - 1)) * 100) + "%";
+    document.getElementById("poThirst").textContent = Math.round(thirstChance() * 100) + "%";
   }
   function syncRecord(){
     document.getElementById("vPRec").textContent = rec.score ? rec.score + " pts" : "\u2014";

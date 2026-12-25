@@ -340,16 +340,22 @@ you on the left, and one lemonade tap sits at the top.
 
 - Tap a row to go there. Stand at the tap and a glass fills in under half a second; tap a bar and
   you hop down to it and the glass slides away as you arrive. Tap the bar you're at to slide
-  another. On a keyboard, Up and Down move a row and Space slides.
+  another. On a keyboard, Up and Down move a row, Right and Left walk along a bar, and Space
+  slides.
+- Empty-handed, tap further along your bar to walk out along it: to grab a tip, or to meet an
+  empty part way and catch it early. Tap any other row, the tap or your bar's end and you dash
+  straight back to the end of the bar first, so walking out never strands you.
 - The first customer up the bar catches it (50) and is knocked back a little; one knocked right out
   of the door leaves happy at once. Otherwise they drink and send the empty sliding back. Be at the
-  end of that bar to catch it (100). Every happy customer who walks out pays 100.
+  end of that bar, or out along it in its way, to catch it (100). Every happy customer who walks out
+  pays 100. About a quarter of drinks leave a tip on the bar part way down for seven seconds (250).
 - You lose a life if an empty smashes at your end, a full glass slides off past the door with no
   one to catch it, or a customer reaches your end of the bar. The bars are then cleared and anyone
   still waiting comes back in later.
-- Each level brings more customers (8 on level 1, three more each level), walking 12% faster, and
-  more of them staying for a second or third drink (dots over their heads), from none on level 1 to
-  about half by level 5. Clear a level for a 500 bonus plus 100 a level. Another life every 20,000.
+- Each level brings two more customers (8 on level 1), walking 5% faster and coming in a little
+  more often, and more of them staying for a second or third drink (dots over their heads), from
+  none on level 1 to about a third by level 5. Clear a level for a 500 bonus plus 100 a level.
+  Another life every 20,000.
 
 Tunable: customer speed, crowd, slide speed, thirst, lives.
 
