@@ -1942,7 +1942,7 @@ button.act:disabled{opacity:.45; cursor:default}
       <div class="knob">
         <label for="rShield"><span class="name">Shield depth</span><span class="val" id="vRShield">4</span></label>
         <input type="range" id="rShield" min="2" max="6" step="1" value="4">
-        <p class="note">Rings of cells in the shield. Even levels, the cells flow round the arch.</p>
+        <p class="note">How deep the shield is. Even levels, the cells flow round the arch.</p>
       </div>
       <div class="knob">
         <label for="rLivesK"><span class="name">Lives</span><span class="val" id="vRLives">3</span></label>
@@ -10844,7 +10844,8 @@ window.ARCADE = (function(){
 (function(){
   "use strict";
   var W = 100, H = 150;
-  var Q_Y = 22, CELL = 2.6, ZONE_TOP = 66, ZONE_BOT = 84, CANNON_Y = 145;   /* the creature sits just under the score */
+  var Q_Y = 22, CELL = 1.75, DEPTH = 2.6, ZONE_TOP = 66, ZONE_BOT = 84, CANNON_Y = 145;   /* the creature sits just under the score */
+  var SWIRL_TURN = 0.6, SWIRL_HOME_MAX = 2.5, SWIRL_RETURN = 50;      /* radians a second; seconds; units a second */
   var DRAG_GAIN = 1.25, SHOT_SPEED = 115, CANNON_SPEED = 95, EXTRA_AT = 20000, KEY_SPEED_K = 0.85;
   var PTS = {cell:69, qotile:1000, swirlRest:2000, swirlFly:6000};
   var RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -10877,15 +10878,16 @@ window.ARCADE = (function(){
 
   /* ---------- the shield: an arch of cells under the creature; on even levels the cells flow round it ---------- */
   function buildShield(level){
-    var cells = [], inner = 7.5, outer = inner + cfg.shield * CELL;
+    /* small cells: each step of the Shield setting is DEPTH units of arch, several cells deep */
+    var cells = [], rings = Math.round(cfg.shield * DEPTH / CELL), inner = 7.5, outer = inner + rings * CELL, span = Math.ceil(outer / CELL);
     if(level % 2 === 1){
-      for(var gx = -9; gx <= 9; gx++) for(var gy = -1; gy <= 8; gy++){
+      for(var gx = -span; gx <= span; gx++) for(var gy = -2; gy <= span; gy++){
         var dx = gx * CELL, dy = gy * CELL, r = Math.hypot(dx, dy);
-        if(r >= inner && r <= outer && Q_Y + dy > 3) cells.push({dx:dx, dy:dy, alive:true});
+        if(r >= inner && r <= outer && dy >= -2.7 && Q_Y + dy > 3) cells.push({dx:dx, dy:dy, alive:true});
       }
     } else {
       /* a band that turns: each cell keeps its radius and slides along the arch */
-      for(var ring = 0; ring < cfg.shield; ring++){
+      for(var ring = 0; ring < rings; ring++){
         var rr = inner + (ring + 0.5) * CELL, n = Math.floor(Math.PI * rr / CELL);
         for(var k = 0; k < n; k++) cells.push({rr:rr, a0:k / n * (Math.PI + 0.5), alive:true, dx:0, dy:0});
       }
@@ -11030,7 +11032,7 @@ window.ARCADE = (function(){
     afterScore();
   }
   function destroyQotile(kind){
-    var q = g.q, pts = kind === "fly" ? PTS.swirlFly : kind === "spin" ? PTS.swirlRest : PTS.qotile;
+    var q = g.q, pts = kind === "fly" ? PTS.swirlFly : kind === "spin" ? PTS.swirlRest : PTS.qotile;     /* "home" (on its way back) counts as the creature */
     g.score += pts; g.kills++;
     spark(q.x, q.y, 40, PAL.core); spark(q.x, q.y, 24, PAL.blast);
     g.rings.push({x:q.x, y:q.y, t:0, c:PAL.blast});
@@ -11161,15 +11163,28 @@ window.ARCADE = (function(){
       if(q.spin <= 0){
         var ax = y.x - q.x, ay = y.y - q.y, ad = Math.hypot(ax, ay) || 1, ss = 55 * lvMult();
         q.state = "fly"; q.vx = ax / ad * ss; q.vy = ay / ad * ss;
+        q.homing = g.level >= 3; q.flown = 0;
       }
     } else if(q.state === "fly"){
-      if(g.level >= 3){                           /* from level 3 it bends toward you as it comes */
-        var tx = y.x - q.x, ty = y.y - q.y, td = Math.hypot(tx, ty) || 1, sp2 = Math.hypot(q.vx, q.vy);
-        q.vx += (tx / td * sp2 - q.vx) * Math.min(1, dt * 0.6); q.vy += (ty / td * sp2 - q.vy) * Math.min(1, dt * 0.6);
+      /* From level 3 it bends toward you, but only until it has gone past you (you're behind it), and never for more than
+         a couple of seconds. It keeps its speed through every turn, so once past you it carries on clean off the board. */
+      q.flown += dt;
+      var tx = y.x - q.x, ty = y.y - q.y;
+      if(tx * q.vx + ty * q.vy <= 0 || q.flown > SWIRL_HOME_MAX) q.homing = false;
+      if(q.homing){
+        var head = Math.atan2(q.vy, q.vx), want = Math.atan2(ty, tx), turn = want - head;
+        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        head += clamp(turn, -SWIRL_TURN * dt, SWIRL_TURN * dt);
+        var sp2 = Math.hypot(q.vx, q.vy);
+        q.vx = Math.cos(head) * sp2; q.vy = Math.sin(head) * sp2;
       }
       q.x += q.vx * dt; q.y += q.vy * dt;
-      if(q.x < -8 || q.x > W + 8 || q.y < -8 || q.y > H + 8){ q.state = "core"; q.cd = swirlEvery(); q.x = g.qx; q.y = Q_Y; }
+      if(q.x < -8 || q.x > W + 8 || q.y < -8 || q.y > H + 8){ q.state = "home"; q.x = g.qx; q.y = -8; }
       else if(y.inv <= 0 && Math.hypot(q.x - y.x, q.y - y.y) < 5){ die(); return; }
+    } else if(q.state === "home"){
+      /* gone off the board, it drops back in from the top to its place behind the shield */
+      q.x = g.qx; q.y = Math.min(Q_Y, q.y + SWIRL_RETURN * dt);
+      if(q.y >= Q_Y){ q.state = "core"; q.cd = swirlEvery(); }
     }
 
     /* the destroyer missile creeps after you; the neutral zone hides you from it */
@@ -11218,7 +11233,7 @@ window.ARCADE = (function(){
   }
   function drawQotile(q){
     ctx.save(); ctx.translate(q.x, q.y);
-    if(q.state === "core"){
+    if(q.state === "core" || q.state === "home"){
       var p = 0.5 + 0.5 * Math.sin(g.t * 6);
       ctx.fillStyle = PAL.core; ctx.fillRect(-3, -3, 6, 6);
       ctx.fillStyle = "rgba(255,208,220," + (0.4 + 0.5 * p).toFixed(2) + ")"; ctx.fillRect(-1.5, -1.5, 3, 3);
@@ -11344,7 +11359,7 @@ window.ARCADE = (function(){
     document.getElementById("roCells").textContent = g.cells.filter(function(c){ return c.alive; }).length;
     document.getElementById("roCannon").textContent = g.blast ? "firing" : g.cannon.armed ? "ready" : "\u2014";
     document.getElementById("roMissile").textContent = (cfg.missile * lvMult()).toFixed(1);
-    document.getElementById("roSwirl").textContent = g.q.state === "core" ? Math.max(0, g.q.cd).toFixed(1) + "s" : g.q.state;
+    document.getElementById("roSwirl").textContent = g.q.state === "core" ? Math.max(0, g.q.cd).toFixed(1) + "s" : g.q.state === "home" ? "returning" : g.q.state;
   }
   function syncRecord(){
     document.getElementById("vRRec").textContent = rec.score ? rec.score + " pts" : "\u2014";

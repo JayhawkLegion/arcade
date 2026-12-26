@@ -200,7 +200,7 @@ Tunable: scroll speed, enemy speed, return fire, fire rate, boss toughness, live
 ### Breach
 
 A portrait take on the early-80s shield-breaking classic. A creature sits at the top behind an
-arch of shield cells, drifting side to side; you fly a fly-like ship below.
+arch of small shield cells, drifting side to side; you fly a fly-like ship below.
 
 - Drag to fly (relative drag) and hold to shoot in the direction you are flying. Shots and
   bites both clear cells, 69 points each.
@@ -210,7 +210,9 @@ arch of shield cells, drifting side to side; you fly a fly-like ship below.
   this version the blast does not hurt your own ship.
 - A slow homing missile chases you all the time. The shimmering neutral zone across the middle
   hides you from it, but you cannot shoot from inside it. Every few seconds the creature spins
-  into a swirl and hurls itself at you; from level 3 it bends toward you in flight.
+  into a swirl and hurls itself at you; from level 3 it bends toward you while it's closing in.
+  Dodge it and it flies on clean off the board, then drops back in from the top to its place
+  behind the shield.
 - The creature pays 1,000, the swirl 2,000 as it spins up and 6,000 in flight (plus a life).
   Odd levels have a fixed arch, even levels a shield whose cells flow round it. Another life
   every 20,000.
