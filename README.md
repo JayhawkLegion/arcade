@@ -203,7 +203,7 @@ A portrait take on the early-80s shield-breaking classic. A creature sits at the
 arch of small shield cells, drifting side to side; you fly a fly-like ship below.
 
 - Drag to fly (relative drag) and hold to shoot in the direction you are flying. Shots and
-  bites both clear cells, 69 points each.
+  bites both clear cells, 32 points each.
 - Fly into the shield to eat a cell, or touch the creature, and the cannon appears at the
   bottom, following you along. Lift your thumb to fire it straight up (Enter or X on a
   keyboard). The blast stops at the first cell it meets, so carve a gap and time the shot. In
