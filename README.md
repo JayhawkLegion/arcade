@@ -1,6 +1,6 @@
 # Arcade
 
-Nineteen small arcade games that run in a browser, built to be played with one thumb on a phone.
+Twenty small arcade games that run in a browser, built to be played with one thumb on a phone.
 
 Everything lives in **one self-contained `index.html`** — no build step, no package manager,
 no dependencies. The only thing fetched from the network is a Google Fonts stylesheet, and
@@ -8,7 +8,7 @@ the games play fine without it in fallback fonts.
 
 ## The games
 
-A menu offers all nineteen, each card showing the shared top score and initials under its picture.
+A menu offers all twenty, each card showing the shared top score and initials under its picture.
 Picking a game, from its card or from the ☰ menu in the top-left corner, opens it **full screen**:
 the board fills the screen under a slim bar holding the ☰ games menu, `← Games` and an
 `Exit full screen` toggle that brings the settings back.
@@ -360,6 +360,34 @@ you on the left, and one lemonade tap sits at the top.
   Another life every 20,000.
 
 Tunable: customer speed, crowd, slide speed, thirst, lives.
+
+### Thicket
+
+An original top-down jungle commando game in the spirit of the mid-80s run-and-gun arcade
+games, for one player or two together. You push up the screen through the jungle toward a fort,
+and the jungle scrolls down to meet you.
+
+- Drag to move; you fire the way you move for as long as your thumb is down, and keep facing
+  that way when you stop. A quick tap throws a grenade the way you're facing; it flies over cover
+  and blows up whatever is near where it lands. On a keyboard: player 1 uses W A S D, F to fire
+  and G for a grenade; player 2 the arrows, Enter and the full stop. On your own either set
+  works, and Space fires.
+- Enemy riflemen (100) shoot at you, grenadiers (200) lob grenades that land where you were
+  standing (a red ring shows where), and bunkers (500) fire short bursts and take five bullets
+  or one grenade. Trees, rocks and sandbags stop bullets both ways; water slows you and you
+  can't throw from it. Your shots only carry so far.
+- Shoot open the supply crates: five more grenades, a double shot then a spread of three (lost
+  when you lose a life), or a 1,000 medal.
+- Each stage is 1,500 units long and ends at a fort: a wall with two gun towers (1,000 each)
+  and a gate that takes 30 hits (a grenade counts as 6). Blow the gate (3,000) to clear the
+  stage for a bonus of 2,000 plus 1,000 a stage, then on to a fresh stretch of jungle where the
+  enemy fires 10% more often. Another life every 20,000.
+- Two players: tap "2 players" (or press 2) on the start card. Each takes a half of the screen,
+  or a set of keys, with their own lives, grenades and score. Whoever lags at the bottom edge
+  is carried along as the leader pushes up, unless they're stuck behind something, and then
+  the jungle waits. Two-player games stay off the high-score board.
+
+Tunable: troops, enemy fire, starting grenades, supply crates, lives.
 
 ## High scores
 
