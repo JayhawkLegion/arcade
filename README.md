@@ -378,6 +378,12 @@ and the jungle scrolls down to meet you.
   can't throw from it. Your shots only carry so far.
 - Shoot open the supply crates: five more grenades, a double shot then a spread of three (lost
   when you lose a life), or a 1,000 medal.
+- From stage 2, empty tanks are parked in the jungle (one for each player; a second lot from
+  stage 4). Walk into one to climb in and drag to drive: twin machine guns fire the way it
+  faces, a tap fires the cannon (a shell that blows up whatever it meets), and soldiers in the
+  way go under the tracks. Bullets and grenades wear down its armour instead of you, and it
+  burns fuel. When either runs out it catches fire, and you have 2.5 seconds to jump out (tap
+  the tank, or E / comma) before it blows. Climb out any time and it waits for you.
 - Each stage is 1,500 units long and ends at a fort: a wall with two gun towers (1,000 each)
   and a gate that takes 30 hits (a grenade counts as 6). Blow the gate (3,000) to clear the
   stage for a bonus of 2,000 plus 1,000 a stage, then on to a fresh stretch of jungle where the

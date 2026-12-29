@@ -2551,7 +2551,7 @@ button.act:disabled{opacity:.45; cursor:default}
       <button class="act" id="tFitBtn">Fit screen</button>
       <button class="act" id="tReset">Reset settings</button>
       <button class="act" id="tClear">Clear record</button>
-      <span class="keys">Player 1: W A S D, F to fire, G for a grenade &middot; Player 2: arrows, Enter to fire, full stop for a grenade &middot; on your own, either works and Space fires</span>
+      <span class="keys">Player 1: W A S D, F to fire, G for a grenade, E out of a tank &middot; Player 2: arrows, Enter to fire, full stop for a grenade, comma out of a tank &middot; on your own, either works and Space fires</span>
     </div>
   </section>
 
@@ -2563,6 +2563,10 @@ button.act:disabled{opacity:.45; cursor:default}
     <div>
       <h3>Grenades</h3>
       <p>A quick tap throws a grenade the way you're facing. It flies over cover and blows up what's around where it lands. Riflemen are <code>100</code>, grenadiers <code>200</code>, bunkers <code>500</code>. Watch for the red ring where theirs will land, and get out of it.</p>
+    </div>
+    <div>
+      <h3>Tanks</h3>
+      <p>From stage 2, empty tanks wait in the jungle. Walk into one to climb in. Drag to drive; its twin guns fire the way it faces, a tap fires the cannon, and anyone in the way goes under the tracks. Bullets and grenades wear down its armour instead of you, and it burns fuel. When either runs out it catches fire: tap the tank to jump out before it blows, or you go with it. Climb out any time and it waits for you.</p>
     </div>
     <div>
       <h3>The fort, and a friend</h3>
@@ -15934,6 +15938,9 @@ window.ARCADE = (function(){
   var SHOT_SPEED = 115, SHOT_RANGE = 56, FIRE_EVERY = 0.15, MAX_SHOTS = 4;
   var NADE_RANGE = 34, NADE_TIME = 0.7, BLAST_R = 8.5, EBLAST_R = 6.5, MAX_NADES = 20;
   var FOE_GAP = 5;                                                   /* how close a soldier will stand to you */
+  /* tanks: parked in the open from stage 2; walk into one to drive it until its fuel or armour runs out */
+  var TANK_R = 4.6, TANK_SR = 3.9, TANK_SPEED = 26, TANK_TURN = 7, TANK_FUEL = 30, TANK_ARMOR = 20, TANK_BURN = 2.5, HOP_CD = 1;
+  var SHELL_SPEED = 80, SHELL_RANGE = 52, SHELL_EVERY = 0.7, TANK_FIRE_EVERY = 0.15;
   var STAGE_LEN = 1500, EXTRA_AT = 20000, RESPAWN = 1.6, TAP_MS = 230;
   var PTS = {rifle:100, grenadier:200, bunker:500, turret:1000, gate:3000, medal:1000};
   var FOE = {rifle:{r:2.3, hp:1}, grenadier:{r:2.3, hp:1}, bunker:{w:10, h:7, hp:5}, turret:{r:4.2, hp:8}, gate:{w:22, h:14, hp:30}};
@@ -16051,9 +16058,28 @@ window.ARCADE = (function(){
         f.push({kind:"water", x:rnd(20, 80), w:rnd(18, 30), wy:y - 6, h:rnd(8, 12)});   /* a pond */
       }
     }
+    /* from stage 2 a parked tank, one for each player; from stage 4 a second lot further on */
+    var tankRows = g.stage >= 4 ? [rnd(480, 720), rnd(980, 1200)] : g.stage >= 2 ? [rnd(480, 800)] : [];
+    tankRows.forEach(function(td){ placeTanks(f, td); });
     f.push({kind:"fort", x:W / 2, wy:TOP + 11 - STAGE_LEN});            /* its wall is 14 deep and stops 4 below the band */
     f.sort(function(a, b){ return b.wy - a.wy; });                    /* nearest first */
     return f;
+  }
+  /* park a tank (two, with a friend) in the open: off the water, with nothing in the way */
+  function placeTanks(f, td){
+    var wy = H - td, n = g.mode === 2 ? 2 : 1;
+    while(f.some(function(o){ return o.kind === "water" && Math.abs(o.wy - wy) < o.h / 2 + 9; })){
+      td += 10; wy = H - td;
+      if(td > STAGE_LEN - 160) return;
+    }
+    var xs = n === 2 ? [rnd(26, 38), rnd(62, 74)] : [rnd(30, 70)];
+    xs.forEach(function(x){
+      for(var i = f.length - 1; i >= 0; i--){
+        var o = f[i], hw = o.w ? o.w / 2 : o.r ? o.r : o.kind === "bunker" ? 5 : 3, hh = o.h ? o.h / 2 : o.r ? o.r : o.kind === "bunker" ? 3.5 : 3;
+        if(o.kind !== "fort" && o.kind !== "tank" && Math.abs(o.x - x) < hw + 9 && Math.abs(o.wy - wy) < hh + 9) f.splice(i, 1);
+      }
+      f.push({kind:"tank", x:x, wy:wy});
+    });
   }
   function featTop(f){ return f.kind === "tree" || f.kind === "rock" ? f.wy - f.r : f.h ? f.wy - f.h / 2 : f.kind === "fort" ? f.wy - 7 : f.wy - 5; }
   function spawnFeat(f){
@@ -16064,6 +16090,7 @@ window.ARCADE = (function(){
     else if(f.kind === "sand") g.obs.push({kind:"sand", x:clamp(f.x, f.w / 2, W - f.w / 2), y:y, w:f.w, h:f.h});
     else if(f.kind === "crate") g.obs.push({kind:"crate", x:f.x, y:y, w:4.4, h:4.4});
     else if(f.kind === "fort") buildFort(y);
+    else if(f.kind === "tank") g.tanks.push(makeTank(f.x, y));
     else g.foes.push(makeFoe(f.kind, f.x, y));
   }
   /* bring in everything that has scrolled up to the top edge */
@@ -16089,21 +16116,21 @@ window.ARCADE = (function(){
   /* ---------- state ---------- */
   function newPlayer(id, x){
     return {id:id, x:x, y:H - 16, fx:0, fy:-1, lives:cfg.lives, score:0, nades:cfg.nades, power:0, inv:1.5, dead:0, out:false,
-            walk:0, fireCd:0, inWater:false, nextExtra:EXTRA_AT, kills:0};
+            walk:0, fireCd:0, inWater:false, nextExtra:EXTRA_AT, kills:0, tank:null, hopCd:0};
   }
   function newGame(mode){
     var st = {phase:"ready", mode:mode || 1, stage:1, t:0, dist:0, overT:0, players:[], feats:[], obs:[], foes:[], shots:[], ebul:[], nades:[],
-              items:[], blasts:[], sparks:[], rings:[], pops:[], banner:null, pause:0, reCd:3, fort:false, kills:0};
+              items:[], blasts:[], sparks:[], rings:[], pops:[], banner:null, pause:0, reCd:3, fort:false, kills:0, tanks:[], shells:[]};
     st.players.push(newPlayer(0, st.mode === 2 ? 38 : 50));
     if(st.mode === 2) st.players.push(newPlayer(1, 62));
     return st;
   }
   /* the start of a stage: a fresh stretch of jungle, everyone back at the bottom */
   function setupStage(){
-    g.dist = 0; g.feats = buildStage(); g.obs = []; g.foes = []; g.shots = []; g.ebul = []; g.nades = []; g.items = []; g.blasts = [];
+    g.dist = 0; g.tanks = []; g.shells = []; g.feats = buildStage(); g.obs = []; g.foes = []; g.shots = []; g.ebul = []; g.nades = []; g.items = []; g.blasts = [];
     g.fort = false; g.reCd = 3;
     g.players.forEach(function(p, i){
-      p.x = g.mode === 2 ? (i ? 62 : 38) : 50; p.y = H - 16; p.fx = 0; p.fy = -1; p.inv = 1.5; p.fireCd = 0; p.inWater = false;
+      p.x = g.mode === 2 ? (i ? 62 : 38) : 50; p.y = H - 16; p.fx = 0; p.fy = -1; p.inv = 1.5; p.fireCd = 0; p.inWater = false; p.tank = null; p.hopCd = 0;
       if(!p.out) p.dead = 0;
     });
     spawnDue();
@@ -16148,6 +16175,7 @@ window.ARCADE = (function(){
     for(var pass = 0; pass < 2; pass++){
       for(var i = 0; i < g.obs.length; i++) if(solidObs(g.obs[i])) pushOut(g.obs[i], ent, rr);
       for(i = 0; i < g.foes.length; i++) if(!g.foes[i].mob && g.foes[i] !== ent) pushOut(g.foes[i], ent, rr);
+      for(i = 0; i < g.tanks.length; i++) if(g.tanks[i] !== ent) pushOut(g.tanks[i], ent, rr);
     }
   }
   function inShape(o, x, y, pad){
@@ -16179,6 +16207,7 @@ window.ARCADE = (function(){
   var CODES = {KeyW:[0, "u"], KeyA:[0, "l"], KeyS:[0, "dn"], KeyD:[0, "r"], Space:[0, "fire"], KeyF:[0, "fire"],
                ArrowUp:[1, "u"], ArrowLeft:[1, "l"], ArrowDown:[1, "dn"], ArrowRight:[1, "r"], Enter:[1, "fire"], Slash:[1, "fire"], Numpad0:[1, "fire"]};
   var NADE_CODES = {KeyG:0, KeyX:0, Period:1, ShiftRight:1, NumpadDecimal:1};
+  var HOP_CODES = {KeyE:0, Comma:1};                                  /* climb out of a tank */
   function ptW(e){
     var r = cv.getBoundingClientRect();
     if(!r.width || !r.height) return null;
@@ -16224,7 +16253,10 @@ window.ARCADE = (function(){
     var pt = ptrs[e.pointerId];
     if(!pt) return;
     delete ptrs[e.pointerId];
-    if(e.type === "pointerup" && !pt.moved && performance.now() - pt.t0 < TAP_MS && g.phase === "playing") throwNade(g.players[pt.pl]);
+    if(e.type === "pointerup" && !pt.moved && performance.now() - pt.t0 < TAP_MS && g.phase === "playing"){
+      var tk = riddenTankAt(pt.sx, pt.sy, 2.5);                       /* tap a tank to climb out; anywhere else, grenade or cannon */
+      if(tk) hopOut(g.players[tk.rider]); else special(g.players[pt.pl]);
+    }
   }
   stage.addEventListener("pointerup", release);
   stage.addEventListener("pointercancel", release);
@@ -16239,7 +16271,8 @@ window.ARCADE = (function(){
     }
     var m = CODES[c];
     if(m){ kst[m[0]][m[1]] = true; e.preventDefault(); }
-    if(NADE_CODES[c] !== undefined){ e.preventDefault(); if(!e.repeat && g.phase === "playing") throwNade(g.players[g.mode === 2 ? NADE_CODES[c] : 0]); }
+    if(NADE_CODES[c] !== undefined){ e.preventDefault(); if(!e.repeat && g.phase === "playing") special(g.players[g.mode === 2 ? NADE_CODES[c] : 0]); }
+    if(HOP_CODES[c] !== undefined){ e.preventDefault(); if(!e.repeat && g.phase === "playing") hopOut(g.players[g.mode === 2 ? HOP_CODES[c] : 0]); }
     if(c === "Escape" && document.body.classList.contains("fit")) setFit(false);
   });
   window.addEventListener("keyup", function(e){
@@ -16283,6 +16316,7 @@ window.ARCADE = (function(){
     g.nades.push({x0:p.x, y0:p.y - 2, x1:tx, y1:ty, t:0, T:NADE_TIME, own:p.id});
     return true;
   }
+  function special(p){ return p.tank ? fireShell(p) : throwNade(p); }
   /* the enemy's grenade: a long lob at where you're standing, with a ring marking where it'll land */
   function lob(x, y, tx, ty){
     var d = Math.hypot(tx - x, ty - y);
@@ -16306,7 +16340,11 @@ window.ARCADE = (function(){
       }
       for(i = g.obs.length - 1; i >= 0; i--) if(g.obs[i].kind === "crate" && inShape(g.obs[i], x, y, R)) openCrate(g.obs[i]);
     } else {
-      g.players.forEach(function(q){ if(alive(q) && q.inv <= 0 && Math.hypot(q.x - x, q.y - y) <= R) killPlayer(q); });
+      g.players.forEach(function(q){
+        if(!alive(q)) return;
+        if(q.tank){ if(Math.hypot(q.tank.x - x, q.tank.y - y) <= R + 2) tankHit(q.tank, 6); return; }
+        if(q.inv <= 0 && Math.hypot(q.x - x, q.y - y) <= R) killPlayer(q);
+      });
     }
   }
   function hurtFoe(f, dmg, p){
@@ -16340,9 +16378,106 @@ window.ARCADE = (function(){
     else addScore(p, PTS.medal, it.x, it.y - 4);
   }
 
+  /* ---------- tanks ---------- */
+  function makeTank(x, y){
+    return {x:x, y:y, a:-Math.PI / 2, ta:-Math.PI / 2, sr:TANK_SR, fuel:TANK_FUEL, armor:TANK_ARMOR, burn:0, rider:null, last:-1,
+            cd:0, tread:0, hit:0, smoke:0, recoil:0};
+  }
+  function emptyTankAt(x, y, pad){
+    for(var i = 0; i < g.tanks.length; i++){ var t = g.tanks[i]; if(t.rider === null && Math.hypot(t.x - x, t.y - y) < TANK_SR + pad) return t; }
+    return null;
+  }
+  function riddenTankAt(x, y, pad){
+    for(var i = 0; i < g.tanks.length; i++){ var t = g.tanks[i]; if(t.rider !== null && Math.hypot(t.x - x, t.y - y) < TANK_SR + pad) return t; }
+    return null;
+  }
+  function enterTank(p, t){
+    if(!alive(p) || p.tank || t.rider !== null || t.burn > 0) return false;
+    t.rider = p.id; t.last = p.id; t.ta = t.a; t.cd = 0.3;
+    p.tank = t; p.x = t.x; p.y = t.y; p.inWater = false; p.fireCd = 0;
+    pop(t.x, t.y - 10, "Tank!", P_COL[p.id]);
+    return true;
+  }
+  /* out beside it (whichever side is clear), untouchable for a moment, and not straight back in */
+  function hopOut(p){
+    if(!alive(p) || !p.tank) return false;
+    var t = p.tank, d = TANK_R + P_R + 0.8, spot = null;
+    [-0.5, 0.5, 1, 0, -0.75, 0.75, -0.25, 0.25].some(function(k){
+      var a = t.a + k * Math.PI, x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d;
+      if(x > 3 && x < W - 3 && y > TOP + 5 && y <= BOTTOM && !blockedAt(x, y, P_R)){ spot = {x:x, y:y}; return true; }
+      return false;
+    });
+    if(!spot) spot = {x:clamp(t.x + Math.cos(t.a - Math.PI / 2) * d, 3, W - 3), y:clamp(t.y + Math.sin(t.a - Math.PI / 2) * d, TOP + 5, BOTTOM)};
+    t.rider = null; p.tank = null;
+    p.x = spot.x; p.y = spot.y; p.fx = Math.cos(t.a); p.fy = Math.sin(t.a);
+    p.hopCd = HOP_CD; p.inv = Math.max(p.inv, 0.8); p.fireCd = 0.2; p.inWater = inWater(p.x, p.y);
+    return true;
+  }
+  function driveTank(p, c, dt){
+    var t = p.tank, i;
+    if(t.burn <= 0){
+      t.fuel = Math.max(0, t.fuel - dt);
+      if(c.amt > 0){
+        var spd = TANK_SPEED * (inWater(t.x, t.y) ? 0.5 : 1) * c.amt;
+        t.x += c.x * spd * dt; t.y += c.y * spd * dt; t.tread += spd * dt;
+        t.ta = Math.atan2(c.y, c.x);
+      }
+      var da = Math.atan2(Math.sin(t.ta - t.a), Math.cos(t.ta - t.a));
+      t.a += clamp(da, -TANK_TURN * dt, TANK_TURN * dt);
+      for(i = g.obs.length - 1; i >= 0; i--) if(g.obs[i].kind === "crate" && inShape(g.obs[i], t.x, t.y, TANK_R + 0.3)) openCrate(g.obs[i]);
+      solidsPush(t, TANK_R);
+      t.x = clamp(t.x, 5, W - 5); t.y = clamp(t.y, TOP + 6, BOTTOM);
+      for(i = g.foes.length - 1; i >= 0; i--){                         /* anyone in the way goes under the tracks */
+        var f = g.foes[i];
+        if(f.mob && Math.hypot(f.x - t.x, f.y - t.y) < TANK_R + 1.2) hurtFoe(f, 99, p);
+      }
+      p.fireCd -= dt; t.cd -= dt;
+      if(c.fire && p.fireCd <= 0 && fireTankGun(p)) p.fireCd = TANK_FIRE_EVERY;
+      if(t.fuel <= 0) startBurn(t, "Out of fuel!");
+    }
+    p.x = t.x; p.y = t.y; p.fx = Math.cos(t.a); p.fy = Math.sin(t.a); p.inWater = false;
+  }
+  /* twin machine guns, the way the hull faces */
+  function fireTankGun(p){
+    var t = p.tank, ca = Math.cos(t.a), sa = Math.sin(t.a);
+    if(shotsOf(p.id) + 2 > MAX_SHOTS * 2) return false;
+    for(var k = -1; k <= 1; k += 2)
+      g.shots.push({x:t.x + ca * 5.4 - sa * 1.4 * k, y:t.y + sa * 5.4 + ca * 1.4 * k, vx:ca * SHOT_SPEED, vy:sa * SHOT_SPEED, left:SHOT_RANGE * 1.15, own:p.id});
+    return true;
+  }
+  /* the cannon: a shell that goes off on the first thing it meets, or at the end of its range */
+  function fireShell(p){
+    var t = p.tank;
+    if(!alive(p) || !t || t.burn > 0 || t.cd > 0) return false;
+    var ca = Math.cos(t.a), sa = Math.sin(t.a);
+    t.cd = SHELL_EVERY; t.recoil = 0.15;
+    g.shells.push({x:t.x + ca * 6.4, y:t.y + sa * 6.4, vx:ca * SHELL_SPEED, vy:sa * SHELL_SPEED, left:SHELL_RANGE, own:p.id});
+    return true;
+  }
+  function tankHit(t, dmg){
+    if(t.burn > 0) return;
+    t.armor = Math.max(0, t.armor - dmg); t.hit = 0.1;
+    spark(t.x, t.y - 1, 3, "#d8d0b0");
+    if(t.armor <= 0) startBurn(t, "Get out!");
+  }
+  /* out of fuel or armour: it catches fire, and blows a moment later */
+  function startBurn(t, msg){
+    if(t.burn > 0) return;
+    t.burn = TANK_BURN; t.smoke = 0;
+    if(t.rider !== null) pop(t.x, t.y - 10, msg, PAL.hurt);
+  }
+  function blowTank(t){
+    var i = g.tanks.indexOf(t);
+    if(i >= 0) g.tanks.splice(i, 1);
+    if(t.rider !== null){ var q = g.players[t.rider]; t.rider = null; q.tank = null; q.inv = 0; killPlayer(q); }
+    spark(t.x, t.y, 24, "#9a9a90"); g.rings.push({x:t.x, y:t.y, t:0, c:"#ffb347"});
+    explode(t.x, t.y, Math.max(0, t.last));
+  }
+
   /* ---------- losing a soldier ---------- */
   function killPlayer(p){
     if(!alive(p) || p.inv > 0) return;
+    if(p.tank){ p.tank.rider = null; p.tank = null; }
     p.lives--; p.dead = RESPAWN; p.power = 0;
     spark(p.x, p.y, 22, P_COL[p.id]); spark(p.x, p.y, 12, PAL.hurt);
     g.rings.push({x:p.x, y:p.y, t:0, c:PAL.hurt});
@@ -16382,7 +16517,7 @@ window.ARCADE = (function(){
   /* ---------- moving the jungle down as you push up ---------- */
   function scrollBy(s){
     g.dist += s;
-    var lists = [g.players, g.foes, g.shots, g.ebul, g.obs, g.items, g.blasts, g.sparks, g.rings, g.pops], i, j;
+    var lists = [g.players, g.foes, g.shots, g.ebul, g.obs, g.items, g.blasts, g.sparks, g.rings, g.pops, g.tanks, g.shells], i, j;
     for(i = 0; i < lists.length; i++) for(j = 0; j < lists[i].length; j++) lists[i][j].y += s;
     for(j = 0; j < g.nades.length; j++){ g.nades[j].y0 += s; g.nades[j].y1 += s; }
     spawnDue();
@@ -16398,11 +16533,11 @@ window.ARCADE = (function(){
        solid is in their way, and then the jungle waits for them */
     for(i = 0; i < g.players.length; i++){
       p = g.players[i];
-      if(alive(p) && p.y + s > BOTTOM && blockedAt(p.x, p.y - (p.y + s - BOTTOM), P_R - 0.05)) s = Math.max(0, BOTTOM - p.y);
+      if(alive(p) && p.y + s > BOTTOM && blockedAt(p.x, p.y - (p.y + s - BOTTOM), (p.tank ? TANK_R : P_R) - 0.05)) s = Math.max(0, BOTTOM - p.y);
     }
     if(s <= 0) return;
     scrollBy(s);
-    for(i = 0; i < g.players.length; i++){ p = g.players[i]; if(alive(p) && p.y > BOTTOM) p.y = BOTTOM; }
+    for(i = 0; i < g.players.length; i++){ p = g.players[i]; if(alive(p) && p.y > BOTTOM){ p.y = BOTTOM; if(p.tank) p.tank.y = BOTTOM; } }
   }
   function reinforce(dt){
     g.reCd -= dt;
@@ -16517,13 +16652,29 @@ window.ARCADE = (function(){
       if(p.out) continue;
       if(p.dead > 0){ p.dead -= dt; if(p.dead <= 0){ respawn(p); if(g.phase !== "playing") return; } continue; }
       if(p.inv > 0) p.inv -= dt;
-      var c = control(i), spd = P_SPEED * (p.inWater ? 0.55 : 1);
+      if(p.hopCd > 0) p.hopCd -= dt;
+      var c = control(i);
+      if(p.tank){ driveTank(p, c, dt); if(g.phase !== "playing") return; continue; }
+      var spd = P_SPEED * (p.inWater ? 0.55 : 1);
       if(c.amt > 0){ p.fx = c.x; p.fy = c.y; p.x += c.x * spd * c.amt * dt; p.y += c.y * spd * c.amt * dt; p.walk += dt * c.amt; }
       solidsPush(p, P_R);
       p.x = clamp(p.x, 3, W - 3); p.y = clamp(p.y, TOP + 5, BOTTOM);
       p.inWater = inWater(p.x, p.y);
       p.fireCd -= dt;
       if(c.fire && p.fireCd <= 0 && fireP(p)) p.fireCd = FIRE_EVERY;
+      if(p.hopCd <= 0){ var tk = emptyTankAt(p.x, p.y, P_R + 0.6); if(tk && tk.burn <= 0) enterTank(p, tk); }
+    }
+    /* tanks: burning ones blow, empty ones left behind scroll away */
+    for(i = g.tanks.length - 1; i >= 0; i--){
+      var tn = g.tanks[i];
+      if(tn.hit > 0) tn.hit -= dt;
+      if(tn.recoil > 0) tn.recoil -= dt;
+      if(tn.burn > 0){
+        tn.burn -= dt; tn.smoke -= dt;
+        if(tn.smoke <= 0){ tn.smoke = 0.07; spark(tn.x + rnd(-2, 2), tn.y + rnd(-2, 2), 1, Math.random() < 0.5 ? "#5a5a52" : "#ff8a3a"); }
+        if(tn.burn <= 0){ blowTank(tn); if(g.phase !== "playing") return; continue; }
+      }
+      if(tn.rider === null && tn.y > H + 8) g.tanks.splice(i, 1);
     }
     autoScroll(dt);
     reinforce(dt);
@@ -16547,15 +16698,27 @@ window.ARCADE = (function(){
       }
       if(gone) g.shots.splice(i, 1);
     }
+    /* tank shells */
+    for(i = g.shells.length - 1; i >= 0; i--){
+      var sh = g.shells[i], sd = SHELL_SPEED * dt, sn = Math.ceil(sd / 1.4), boom = false, sgone = false;
+      for(k = 0; k < sn; k++){
+        sh.x += sh.vx * dt / sn; sh.y += sh.vy * dt / sn; sh.left -= sd / sn;
+        if(sh.x < -2 || sh.x > W + 2 || sh.y < TOP - 2 || sh.y > H + 2){ sgone = true; break; }
+        if(sh.left <= 0 || foeAt(sh.x, sh.y) || obsAt(sh.x, sh.y, 0) || emptyTankAt(sh.x, sh.y, 0)){ boom = true; break; }
+      }
+      if(boom || sgone){ g.shells.splice(i, 1); if(boom){ explode(sh.x, sh.y, sh.own); if(g.phase !== "playing") return; } }
+    }
     /* their bullets */
     for(i = g.ebul.length - 1; i >= 0; i--){
       var b = g.ebul[i], bs = Math.hypot(b.vx, b.vy) * dt, bn = Math.ceil(bs / 1.4), bgone = false;
       for(k = 0; k < bn && !bgone; k++){
         b.x += b.vx * dt / bn; b.y += b.vy * dt / bn;
-        if(b.x < -2 || b.x > W + 2 || b.y < TOP - 4 || b.y > H + 2 || obsAt(b.x, b.y, 0)){ bgone = true; break; }
+        if(b.x < -2 || b.x > W + 2 || b.y < TOP - 4 || b.y > H + 2 || obsAt(b.x, b.y, 0) || emptyTankAt(b.x, b.y, 0.3)){ bgone = true; break; }
         for(var j = 0; j < g.players.length; j++){
           var q = g.players[j];
-          if(alive(q) && q.inv <= 0 && Math.hypot(q.x - b.x, q.y - 1 - b.y) < 2.1){ killPlayer(q); bgone = true; break; }
+          if(!alive(q)) continue;
+          if(q.tank){ if(Math.hypot(q.tank.x - b.x, q.tank.y - b.y) < TANK_R){ tankHit(q.tank, 1); bgone = true; break; } continue; }   /* the tank takes it */
+          if(q.inv <= 0 && Math.hypot(q.x - b.x, q.y - 1 - b.y) < 2.1){ killPlayer(q); bgone = true; break; }
         }
       }
       if(bgone) g.ebul.splice(i, 1);
@@ -16572,7 +16735,7 @@ window.ARCADE = (function(){
       it.t += dt;
       if(it.y > H + 4){ g.items.splice(i, 1); continue; }
       for(j = 0; j < g.players.length; j++){
-        if(alive(g.players[j]) && Math.hypot(g.players[j].x - it.x, g.players[j].y - it.y) < 3.8){ pickUp(g.players[j], it); g.items.splice(i, 1); break; }
+        if(alive(g.players[j]) && Math.hypot(g.players[j].x - it.x, g.players[j].y - it.y) < (g.players[j].tank ? 6 : 3.8)){ pickUp(g.players[j], it); g.items.splice(i, 1); break; }
       }
     }
   }
@@ -16714,6 +16877,33 @@ window.ARCADE = (function(){
       if(dmg > 0.3){ ctx.fillStyle = "rgba(10,6,2,0.75)"; ctx.fillRect(gx + 5, gy + 6, 3, 3 + dmg * 4); ctx.fillRect(gx + 14, gy + 5, 2.5, 2 + dmg * 5); }
     }
   }
+  function drawTank(t){
+    var burnFlash = t.burn > 0 && Math.floor(t.burn * 8) % 2 === 0, rk = t.recoil > 0 ? t.recoil * 6 : 0, x;
+    ctx.save(); ctx.translate(t.x, t.y);
+    ctx.save(); ctx.translate(0.9, 1.2); ctx.rotate(t.a); ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.fillRect(-5, -4.6, 10, 9.2); ctx.restore();
+    ctx.rotate(t.a);                                                    /* the hull points along +x */
+    ctx.fillStyle = "#23231d"; ctx.fillRect(-5, -4.6, 10, 2.3); ctx.fillRect(-5, 2.3, 10, 2.3);
+    ctx.fillStyle = "#4b4b40";
+    for(x = -3.4 - (t.tread * 1.2) % 1.6; x < 5; x += 1.6) if(x > -5){ ctx.fillRect(x, -4.6, 0.45, 2.3); ctx.fillRect(x, 2.3, 0.45, 2.3); }
+    ctx.fillStyle = t.hit > 0 ? "#efeadf" : burnFlash ? "#b8432c" : "#5d6b3a"; ctx.fillRect(-4.3, -2.5, 8.6, 5);
+    ctx.fillStyle = burnFlash ? "#d0603e" : "#6f8046"; ctx.fillRect(-4, -2.2, 7.3, 1.2);
+    ctx.fillStyle = "#3f4a27"; ctx.fillRect(3.3, -2.5, 1, 5);
+    ctx.fillStyle = "#2c3220"; ctx.fillRect(1.2 - rk, -0.55, 5.6, 1.1);
+    ctx.fillStyle = "#1a1e12"; ctx.fillRect(6.3 - rk, -0.75, 0.9, 1.5);
+    ctx.fillStyle = burnFlash ? "#9a3a26" : "#4c5830"; circle(0, 0, 2.5);
+    ctx.fillStyle = "#3a4424"; circle(-0.3, 0, 1.6);
+    ctx.fillStyle = t.rider !== null ? P_COL[t.rider] : "#111509"; circle(-0.5, 0, 0.95);   /* the hatch: open, or you in it */
+    ctx.restore();
+    if(t.rider === null && t.burn <= 0) return;
+    var bx = t.x - 4, by = t.y - 8.4;                                    /* fuel and armour */
+    ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(bx - 0.3, by - 0.3, 8.6, 2.6);
+    ctx.fillStyle = t.fuel < 6 && Math.floor(g.t * 6) % 2 ? PAL.hurt : "#ffb347"; ctx.fillRect(bx, by, 8 * t.fuel / TANK_FUEL, 0.8);
+    ctx.fillStyle = t.armor < TANK_ARMOR * 0.3 ? PAL.hurt : "#7ee04f"; ctx.fillRect(bx, by + 1.2, 8 * t.armor / TANK_ARMOR, 0.8);
+    if(g.mode === 2 && t.rider !== null){
+      ctx.fillStyle = P_COL[t.rider]; ctx.font = "800 2.6px 'JetBrains Mono', monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(t.rider + 1), t.x, by - 2);
+    }
+  }
   function drawPlayer(p){
     var front = p.fy > 0.45, a = Math.atan2(p.fy, p.fx), frame = Math.floor(p.walk * 7) % 2, swap = P_SWAP[p.id];
     if(p.inv > 0 && Math.floor(p.inv * 10) % 2 === 0) return;
@@ -16761,9 +16951,11 @@ window.ARCADE = (function(){
     ctx.textBaseline = "middle"; ctx.font = "700 2.8px 'JetBrains Mono', monospace";
     g.players.forEach(function(p){
       var right = p.id === 1, x = right ? W - 2 : 2, y = H - 2.2;
-      ctx.globalAlpha = 0.78; ctx.fillStyle = "rgba(10,16,9,0.7)"; ctx.fillRect(right ? W - 30 : 0, H - 4.4, 30, 4.4); ctx.globalAlpha = 1;
+      var txt = (g.mode === 2 ? "P" + (p.id + 1) + " " + p.score.toLocaleString() + "  " : "") +
+                (p.out ? "out" : p.tank ? "tank  fuel " + Math.ceil(p.tank.fuel) : "\u25cf " + p.nades + (p.power ? (p.power === 2 ? "  \u2605\u2605" : "  \u2605") : ""));
+      var bw = Math.max(30, ctx.measureText(txt).width + 4);
+      ctx.globalAlpha = 0.78; ctx.fillStyle = "rgba(10,16,9,0.7)"; ctx.fillRect(right ? W - bw : 0, H - 4.4, bw, 4.4); ctx.globalAlpha = 1;
       ctx.textAlign = right ? "right" : "left";
-      var txt = (g.mode === 2 ? "P" + (p.id + 1) + " " + p.score.toLocaleString() + "  " : "") + (p.out ? "out" : "\u25cf " + p.nades + (p.power ? (p.power === 2 ? "  \u2605\u2605" : "  \u2605") : ""));
       ctx.fillStyle = g.mode === 2 ? P_COL[p.id] : "#f4ecdf";
       ctx.fillText(txt, x, y);
     });
@@ -16783,12 +16975,18 @@ window.ARCADE = (function(){
     }
     for(i = 0; i < g.items.length; i++) drawItem(g.items[i]);
     for(i = 0; i < g.foes.length; i++) if(!g.foes[i].mob) drawFoe(g.foes[i]);
+    for(i = 0; i < g.tanks.length; i++) drawTank(g.tanks[i]);
     for(i = 0; i < g.foes.length; i++) if(g.foes[i].mob) drawFoe(g.foes[i]);
-    for(i = 0; i < g.players.length; i++){ var p = g.players[i]; if(!p.out && p.dead <= 0) drawPlayer(p); }
+    for(i = 0; i < g.players.length; i++){ var p = g.players[i]; if(!p.out && p.dead <= 0 && !p.tank) drawPlayer(p); }
     ctx.strokeStyle = PAL.shot; ctx.lineWidth = 0.6; ctx.lineCap = "round";
     for(i = 0; i < g.shots.length; i++){
       var s = g.shots[i], sl = Math.hypot(s.vx, s.vy) || 1;
       ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx / sl * 1.8, s.y - s.vy / sl * 1.8); ctx.stroke();
+    }
+    for(i = 0; i < g.shells.length; i++){
+      var shl = g.shells[i], ss = Math.hypot(shl.vx, shl.vy) || 1;
+      ctx.fillStyle = "#ffe6a0"; circle(shl.x - shl.vx / ss * 1.3, shl.y - shl.vy / ss * 1.3, 0.55);
+      ctx.fillStyle = "#2c3220"; circle(shl.x, shl.y, 1);
     }
     ctx.fillStyle = PAL.ebul;
     for(i = 0; i < g.ebul.length; i++) circle(g.ebul[i].x, g.ebul[i].y, 0.75);
