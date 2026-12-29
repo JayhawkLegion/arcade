@@ -2551,7 +2551,7 @@ button.act:disabled{opacity:.45; cursor:default}
       <button class="act" id="tFitBtn">Fit screen</button>
       <button class="act" id="tReset">Reset settings</button>
       <button class="act" id="tClear">Clear record</button>
-      <span class="keys">Player 1: W A S D, F to fire, G for a grenade, E out of a tank &middot; Player 2: arrows, Enter to fire, full stop for a grenade, comma out of a tank &middot; on your own, either works and Space fires</span>
+      <span class="keys">Player 1: W A S D, F to fire, G for a grenade, E to climb out of a tank or helicopter &middot; Player 2: arrows, Enter to fire, full stop for a grenade, comma to climb out &middot; on your own, either works and Space fires</span>
     </div>
   </section>
 
@@ -2567,6 +2567,10 @@ button.act:disabled{opacity:.45; cursor:default}
     <div>
       <h3>Tanks</h3>
       <p>From stage 2, empty tanks wait in the jungle. Walk into one to climb in. Drag to drive; its twin guns fire the way it faces, a tap fires the cannon, and anyone in the way goes under the tracks. Bullets and grenades wear down its armour instead of you, and it burns fuel. When either runs out it catches fire: tap the tank to jump out before it blows, or you go with it. Climb out any time and it waits for you.</p>
+    </div>
+    <div>
+      <h3>Helicopters</h3>
+      <p>From stage 3 a helicopter waits on a pad. Walk onto it to take off: it flies over trees, water and walls, its guns fire over cover, and a tap fires a pair of rockets. Grenades can't reach it, but bullets can, and it has less armour and fuel than a tank. Tap it to drop out onto the ground. Enemy gunships fly in from stage 3 too, hover ahead of you and strafe you over any cover: shoot them down for <code>2,000</code>.</p>
     </div>
     <div>
       <h3>The fort, and a friend</h3>
@@ -15941,9 +15945,12 @@ window.ARCADE = (function(){
   /* tanks: parked in the open from stage 2; walk into one to drive it until its fuel or armour runs out */
   var TANK_R = 4.6, TANK_SR = 3.9, TANK_SPEED = 26, TANK_TURN = 7, TANK_FUEL = 30, TANK_ARMOR = 20, TANK_BURN = 2.5, HOP_CD = 1;
   var SHELL_SPEED = 80, SHELL_RANGE = 52, SHELL_EVERY = 0.7, TANK_FIRE_EVERY = 0.15;
+  /* helicopters: on a pad from stage 3; they fly over everything, and so do their guns and rockets. Enemy gunships from stage 3 */
+  var HELI_R = 4.2, HELI_SPEED = 34, HELI_TURN = 6, HELI_FUEL = 25, HELI_ARMOR = 12, ROCKET_SPEED = 95, ROCKET_RANGE = 50, ROCKET_EVERY = 0.8;
+  var GUNSHIP_SPEED = 22;
   var STAGE_LEN = 1500, EXTRA_AT = 20000, RESPAWN = 1.6, TAP_MS = 230;
-  var PTS = {rifle:100, grenadier:200, bunker:500, turret:1000, gate:3000, medal:1000};
-  var FOE = {rifle:{r:2.3, hp:1}, grenadier:{r:2.3, hp:1}, bunker:{w:10, h:7, hp:5}, turret:{r:4.2, hp:8}, gate:{w:22, h:14, hp:30}};
+  var PTS = {rifle:100, grenadier:200, bunker:500, turret:1000, gate:3000, medal:1000, gunship:2000};
+  var FOE = {rifle:{r:2.3, hp:1}, grenadier:{r:2.3, hp:1}, bunker:{w:10, h:7, hp:5}, turret:{r:4.2, hp:8}, gate:{w:22, h:14, hp:30}, gunship:{r:4.5, hp:10}};
   /* each player's cap and shirt: player 1 gold, player 2 sky blue */
   var P_SWAP = [{H:"#ffd24a", h:"#c99a22", C:"#5f8f3a"}, {H:"#5fd0ff", h:"#2f9ccc", C:"#3f6f9a"}];
   var P_COL = ["#ffd24a", "#5fd0ff"];
@@ -16059,16 +16066,17 @@ window.ARCADE = (function(){
       }
     }
     /* from stage 2 a parked tank, one for each player; from stage 4 a second lot further on */
-    var tankRows = g.stage >= 4 ? [rnd(480, 720), rnd(980, 1200)] : g.stage >= 2 ? [rnd(480, 800)] : [];
-    tankRows.forEach(function(td){ placeTanks(f, td); });
+    var tankRows = g.stage >= 4 ? [rnd(420, 680), rnd(1080, 1260)] : g.stage >= 2 ? [rnd(420, 680)] : [];
+    tankRows.forEach(function(td){ placeRides(f, td, "tank"); });
+    if(g.stage >= 3) placeRides(f, rnd(780, 960), "heli");             /* and from stage 3 a helicopter on its pad */
     f.push({kind:"fort", x:W / 2, wy:TOP + 11 - STAGE_LEN});            /* its wall is 14 deep and stops 4 below the band */
     f.sort(function(a, b){ return b.wy - a.wy; });                    /* nearest first */
     return f;
   }
-  /* park a tank (two, with a friend) in the open: off the water, with nothing in the way */
-  function placeTanks(f, td){
-    var wy = H - td, n = g.mode === 2 ? 2 : 1;
-    while(f.some(function(o){ return o.kind === "water" && Math.abs(o.wy - wy) < o.h / 2 + 9; })){
+  /* park a tank or a helicopter (two, with a friend) in the open: off the water, with nothing in the way */
+  function placeRides(f, td, kind){
+    var wy = H - td, n = g.mode === 2 ? 2 : 1, m = kind === "heli" ? 11 : 9;
+    while(f.some(function(o){ return o.kind === "water" && Math.abs(o.wy - wy) < o.h / 2 + m; })){
       td += 10; wy = H - td;
       if(td > STAGE_LEN - 160) return;
     }
@@ -16076,9 +16084,10 @@ window.ARCADE = (function(){
     xs.forEach(function(x){
       for(var i = f.length - 1; i >= 0; i--){
         var o = f[i], hw = o.w ? o.w / 2 : o.r ? o.r : o.kind === "bunker" ? 5 : 3, hh = o.h ? o.h / 2 : o.r ? o.r : o.kind === "bunker" ? 3.5 : 3;
-        if(o.kind !== "fort" && o.kind !== "tank" && Math.abs(o.x - x) < hw + 9 && Math.abs(o.wy - wy) < hh + 9) f.splice(i, 1);
+        if(o.kind !== "fort" && o.kind !== "tank" && o.kind !== "heli" && o.kind !== "pad" && Math.abs(o.x - x) < hw + m && Math.abs(o.wy - wy) < hh + m) f.splice(i, 1);
       }
-      f.push({kind:"tank", x:x, wy:wy});
+      if(kind === "heli") f.push({kind:"pad", x:x, wy:wy, r:6.5});
+      f.push({kind:kind, x:x, wy:wy});
     });
   }
   function featTop(f){ return f.kind === "tree" || f.kind === "rock" ? f.wy - f.r : f.h ? f.wy - f.h / 2 : f.kind === "fort" ? f.wy - 7 : f.wy - 5; }
@@ -16091,6 +16100,8 @@ window.ARCADE = (function(){
     else if(f.kind === "crate") g.obs.push({kind:"crate", x:f.x, y:y, w:4.4, h:4.4});
     else if(f.kind === "fort") buildFort(y);
     else if(f.kind === "tank") g.tanks.push(makeTank(f.x, y));
+    else if(f.kind === "heli") g.tanks.push(makeHeli(f.x, y));
+    else if(f.kind === "pad") g.obs.push({kind:"pad", x:f.x, y:y, r:f.r});
     else g.foes.push(makeFoe(f.kind, f.x, y));
   }
   /* bring in everything that has scrolled up to the top edge */
@@ -16109,6 +16120,8 @@ window.ARCADE = (function(){
                             pause:0, wait:rnd(0.3, 1.2), hit:0, burst:0};
     if(F.r){ e.r = F.r; e.sr = F.r; } else { e.w = F.w; e.h = F.h; }
     e.mob = kind === "rifle" || kind === "grenadier";
+    e.air = kind === "gunship";
+    if(e.air){ e.rotor = 0; e.life = rnd(16, 22); }
     if(kind === "gate") e.cd = 2;
     return e;
   }
@@ -16120,7 +16133,7 @@ window.ARCADE = (function(){
   }
   function newGame(mode){
     var st = {phase:"ready", mode:mode || 1, stage:1, t:0, dist:0, overT:0, players:[], feats:[], obs:[], foes:[], shots:[], ebul:[], nades:[],
-              items:[], blasts:[], sparks:[], rings:[], pops:[], banner:null, pause:0, reCd:3, fort:false, kills:0, tanks:[], shells:[]};
+              items:[], blasts:[], sparks:[], rings:[], pops:[], banner:null, pause:0, reCd:3, fort:false, kills:0, tanks:[], shells:[], airCd:20};
     st.players.push(newPlayer(0, st.mode === 2 ? 38 : 50));
     if(st.mode === 2) st.players.push(newPlayer(1, 62));
     return st;
@@ -16128,7 +16141,7 @@ window.ARCADE = (function(){
   /* the start of a stage: a fresh stretch of jungle, everyone back at the bottom */
   function setupStage(){
     g.dist = 0; g.tanks = []; g.shells = []; g.feats = buildStage(); g.obs = []; g.foes = []; g.shots = []; g.ebul = []; g.nades = []; g.items = []; g.blasts = [];
-    g.fort = false; g.reCd = 3;
+    g.fort = false; g.reCd = 3; g.airCd = rnd(14, 22);
     g.players.forEach(function(p, i){
       p.x = g.mode === 2 ? (i ? 62 : 38) : 50; p.y = H - 16; p.fx = 0; p.fy = -1; p.inv = 1.5; p.fireCd = 0; p.inWater = false; p.tank = null; p.hopCd = 0;
       if(!p.out) p.dead = 0;
@@ -16158,7 +16171,7 @@ window.ARCADE = (function(){
   }
 
   /* ---------- the ground you can't walk through, and what stops a bullet ---------- */
-  function solidObs(o){ return o.kind !== "water"; }
+  function solidObs(o){ return o.kind !== "water" && o.kind !== "pad"; }
   function pushOut(o, ent, rr){
     if(o.sr){
       var dx = ent.x - o.x, dy = ent.y - o.y, d = Math.hypot(dx, dy), m = o.sr + rr;
@@ -16174,8 +16187,8 @@ window.ARCADE = (function(){
   function solidsPush(ent, rr){
     for(var pass = 0; pass < 2; pass++){
       for(var i = 0; i < g.obs.length; i++) if(solidObs(g.obs[i])) pushOut(g.obs[i], ent, rr);
-      for(i = 0; i < g.foes.length; i++) if(!g.foes[i].mob && g.foes[i] !== ent) pushOut(g.foes[i], ent, rr);
-      for(i = 0; i < g.tanks.length; i++) if(g.tanks[i] !== ent) pushOut(g.tanks[i], ent, rr);
+      for(i = 0; i < g.foes.length; i++) if(!g.foes[i].mob && !g.foes[i].air && g.foes[i] !== ent) pushOut(g.foes[i], ent, rr);
+      for(i = 0; i < g.tanks.length; i++) if(g.tanks[i] !== ent && g.tanks[i].kind === "tank") pushOut(g.tanks[i], ent, rr);
     }
   }
   function inShape(o, x, y, pad){
@@ -16188,7 +16201,7 @@ window.ARCADE = (function(){
   }
   function blockedAt(x, y, pad){
     if(obsAt(x, y, pad)) return true;
-    for(var i = 0; i < g.foes.length; i++) if(!g.foes[i].mob && inShape(g.foes[i], x, y, pad)) return true;
+    for(var i = 0; i < g.foes.length; i++) if(!g.foes[i].mob && !g.foes[i].air && inShape(g.foes[i], x, y, pad)) return true;
     return false;
   }
   function inWater(x, y){
@@ -16322,9 +16335,11 @@ window.ARCADE = (function(){
     var d = Math.hypot(tx - x, ty - y);
     g.nades.push({x0:x, y0:y, x1:clamp(tx, 3, W - 3), y1:clamp(ty, TOP + 2, H - 2), t:0, T:0.9 + d / 110, own:-1});
   }
-  function shootAt(x, y, p, spread){
+  /* flying, out of reach of grenades, and anything shot at you goes over the cover */
+  function airborne(p){ return !!(p && p.tank && p.tank.kind === "heli"); }
+  function shootAt(x, y, p, spread, air){
     var a = Math.atan2(p.y - y, p.x - x) + (Math.random() - 0.5) * 2 * spread, s = bulletSpeed();
-    g.ebul.push({x:x, y:y, vx:Math.cos(a) * s, vy:Math.sin(a) * s});
+    g.ebul.push({x:x, y:y, vx:Math.cos(a) * s, vy:Math.sin(a) * s, air:!!air || airborne(p)});
   }
   function explode(x, y, own){
     var R = own >= 0 ? BLAST_R : EBLAST_R, i;
@@ -16335,14 +16350,14 @@ window.ARCADE = (function(){
       var p = g.players[own];
       for(i = g.foes.length - 1; i >= 0; i--){
         var f = g.foes[i];
-        if(f.mob ? Math.hypot(f.x - x, f.y - y) <= R + f.r : inShape(f, x, y, R)) hurtFoe(f, f.mob ? 99 : f.kind === "gate" ? 6 : 5, p);
+        if(!f.air && (f.mob ? Math.hypot(f.x - x, f.y - y) <= R + f.r : inShape(f, x, y, R))) hurtFoe(f, f.mob ? 99 : f.kind === "gate" ? 6 : 5, p);
         if(g.phase !== "playing") return;
       }
       for(i = g.obs.length - 1; i >= 0; i--) if(g.obs[i].kind === "crate" && inShape(g.obs[i], x, y, R)) openCrate(g.obs[i]);
     } else {
       g.players.forEach(function(q){
         if(!alive(q)) return;
-        if(q.tank){ if(Math.hypot(q.tank.x - x, q.tank.y - y) <= R + 2) tankHit(q.tank, 6); return; }
+        if(q.tank){ if(q.tank.kind === "tank" && Math.hypot(q.tank.x - x, q.tank.y - y) <= R + 2) tankHit(q.tank, 6); return; }
         if(q.inv <= 0 && Math.hypot(q.x - x, q.y - y) <= R) killPlayer(q);
       });
     }
@@ -16380,11 +16395,23 @@ window.ARCADE = (function(){
 
   /* ---------- tanks ---------- */
   function makeTank(x, y){
-    return {x:x, y:y, a:-Math.PI / 2, ta:-Math.PI / 2, sr:TANK_SR, fuel:TANK_FUEL, armor:TANK_ARMOR, burn:0, rider:null, last:-1,
-            cd:0, tread:0, hit:0, smoke:0, recoil:0};
+    return {kind:"tank", x:x, y:y, a:-Math.PI / 2, ta:-Math.PI / 2, sr:TANK_SR, fuel:TANK_FUEL, armor:TANK_ARMOR, maxFuel:TANK_FUEL, maxArmor:TANK_ARMOR,
+            burn:0, rider:null, last:-1, cd:0, tread:0, hit:0, smoke:0, recoil:0};
+  }
+  /* g.tanks holds every vehicle: tanks, and helicopters (kind "heli"), which nothing bumps into */
+  function makeHeli(x, y){
+    return {kind:"heli", x:x, y:y, a:-Math.PI / 2, ta:-Math.PI / 2, fuel:HELI_FUEL, armor:HELI_ARMOR, maxFuel:HELI_FUEL, maxArmor:HELI_ARMOR,
+            burn:0, rider:null, last:-1, cd:0, hit:0, smoke:0, recoil:0, rotor:0};
+  }
+  function rideNear(p){
+    for(var i = 0; i < g.tanks.length; i++){
+      var t = g.tanks[i];
+      if(t.rider === null && t.burn <= 0 && Math.hypot(t.x - p.x, t.y - p.y) < (t.kind === "heli" ? HELI_R : TANK_SR) + P_R + 0.6) return t;
+    }
+    return null;
   }
   function emptyTankAt(x, y, pad){
-    for(var i = 0; i < g.tanks.length; i++){ var t = g.tanks[i]; if(t.rider === null && Math.hypot(t.x - x, t.y - y) < TANK_SR + pad) return t; }
+    for(var i = 0; i < g.tanks.length; i++){ var t = g.tanks[i]; if(t.kind === "tank" && t.rider === null && Math.hypot(t.x - x, t.y - y) < TANK_SR + pad) return t; }
     return null;
   }
   function riddenTankAt(x, y, pad){
@@ -16395,17 +16422,20 @@ window.ARCADE = (function(){
     if(!alive(p) || p.tank || t.rider !== null || t.burn > 0) return false;
     t.rider = p.id; t.last = p.id; t.ta = t.a; t.cd = 0.3;
     p.tank = t; p.x = t.x; p.y = t.y; p.inWater = false; p.fireCd = 0;
-    pop(t.x, t.y - 10, "Tank!", P_COL[p.id]);
+    pop(t.x, t.y - 10, t.kind === "heli" ? "Helicopter!" : "Tank!", P_COL[p.id]);
     return true;
   }
   /* out beside it (whichever side is clear), untouchable for a moment, and not straight back in */
   function hopOut(p){
     if(!alive(p) || !p.tank) return false;
     var t = p.tank, d = TANK_R + P_R + 0.8, spot = null;
-    [-0.5, 0.5, 1, 0, -0.75, 0.75, -0.25, 0.25].some(function(k){
-      var a = t.a + k * Math.PI, x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d;
-      if(x > 3 && x < W - 3 && y > TOP + 5 && y <= BOTTOM && !blockedAt(x, y, P_R)){ spot = {x:x, y:y}; return true; }
-      return false;
+    /* out of a tank, beside it; out of a helicopter, down onto clear ground just past its reach */
+    (t.kind === "heli" ? [HELI_R + P_R + 1, 11, 14.5] : [d]).some(function(r){
+      return [-0.5, 0.5, 1, 0, -0.75, 0.75, -0.25, 0.25].some(function(k){
+        var a = t.a + k * Math.PI, x = t.x + Math.cos(a) * r, y = t.y + Math.sin(a) * r;
+        if(x > 3 && x < W - 3 && y > TOP + 5 && y <= BOTTOM && !blockedAt(x, y, P_R)){ spot = {x:x, y:y}; return true; }
+        return false;
+      });
     });
     if(!spot) spot = {x:clamp(t.x + Math.cos(t.a - Math.PI / 2) * d, 3, W - 3), y:clamp(t.y + Math.sin(t.a - Math.PI / 2) * d, TOP + 5, BOTTOM)};
     t.rider = null; p.tank = null;
@@ -16415,6 +16445,7 @@ window.ARCADE = (function(){
   }
   function driveTank(p, c, dt){
     var t = p.tank, i;
+    if(t.kind === "heli"){ flyHeli(p, c, dt); return; }
     if(t.burn <= 0){
       t.fuel = Math.max(0, t.fuel - dt);
       if(c.amt > 0){
@@ -16437,12 +16468,27 @@ window.ARCADE = (function(){
     }
     p.x = t.x; p.y = t.y; p.fx = Math.cos(t.a); p.fy = Math.sin(t.a); p.inWater = false;
   }
+  /* a helicopter goes where you drag, over trees, water and walls alike */
+  function flyHeli(p, c, dt){
+    var t = p.tank;
+    if(t.burn <= 0){
+      t.fuel = Math.max(0, t.fuel - dt);
+      if(c.amt > 0){ var spd = HELI_SPEED * c.amt; t.x += c.x * spd * dt; t.y += c.y * spd * dt; t.ta = Math.atan2(c.y, c.x); }
+      var da = Math.atan2(Math.sin(t.ta - t.a), Math.cos(t.ta - t.a));
+      t.a += clamp(da, -HELI_TURN * dt, HELI_TURN * dt);
+      t.x = clamp(t.x, 5, W - 5); t.y = clamp(t.y, TOP + 6, BOTTOM);
+      p.fireCd -= dt; t.cd -= dt;
+      if(c.fire && p.fireCd <= 0 && fireTankGun(p)) p.fireCd = TANK_FIRE_EVERY;
+      if(t.fuel <= 0) startBurn(t, "Out of fuel!");
+    }
+    p.x = t.x; p.y = t.y; p.fx = Math.cos(t.a); p.fy = Math.sin(t.a); p.inWater = false;
+  }
   /* twin machine guns, the way the hull faces */
   function fireTankGun(p){
     var t = p.tank, ca = Math.cos(t.a), sa = Math.sin(t.a);
     if(shotsOf(p.id) + 2 > MAX_SHOTS * 2) return false;
     for(var k = -1; k <= 1; k += 2)
-      g.shots.push({x:t.x + ca * 5.4 - sa * 1.4 * k, y:t.y + sa * 5.4 + ca * 1.4 * k, vx:ca * SHOT_SPEED, vy:sa * SHOT_SPEED, left:SHOT_RANGE * 1.15, own:p.id});
+      g.shots.push({x:t.x + ca * 5.4 - sa * 1.4 * k, y:t.y + sa * 5.4 + ca * 1.4 * k, vx:ca * SHOT_SPEED, vy:sa * SHOT_SPEED, left:SHOT_RANGE * 1.15, own:p.id, air:t.kind === "heli"});
     return true;
   }
   /* the cannon: a shell that goes off on the first thing it meets, or at the end of its range */
@@ -16450,6 +16496,12 @@ window.ARCADE = (function(){
     var t = p.tank;
     if(!alive(p) || !t || t.burn > 0 || t.cd > 0) return false;
     var ca = Math.cos(t.a), sa = Math.sin(t.a);
+    if(t.kind === "heli"){                                              /* a helicopter fires a pair of rockets instead */
+      t.cd = ROCKET_EVERY;
+      for(var k = -1; k <= 1; k += 2)
+        g.shells.push({x:t.x + ca * 4 - sa * 2 * k, y:t.y + sa * 4 + ca * 2 * k, vx:ca * ROCKET_SPEED, vy:sa * ROCKET_SPEED, left:ROCKET_RANGE, own:p.id, air:true});
+      return true;
+    }
     t.cd = SHELL_EVERY; t.recoil = 0.15;
     g.shells.push({x:t.x + ca * 6.4, y:t.y + sa * 6.4, vx:ca * SHELL_SPEED, vy:sa * SHELL_SPEED, left:SHELL_RANGE, own:p.id});
     return true;
@@ -16533,7 +16585,7 @@ window.ARCADE = (function(){
        solid is in their way, and then the jungle waits for them */
     for(i = 0; i < g.players.length; i++){
       p = g.players[i];
-      if(alive(p) && p.y + s > BOTTOM && blockedAt(p.x, p.y - (p.y + s - BOTTOM), (p.tank ? TANK_R : P_R) - 0.05)) s = Math.max(0, BOTTOM - p.y);
+      if(alive(p) && p.y + s > BOTTOM && !airborne(p) && blockedAt(p.x, p.y - (p.y + s - BOTTOM), (p.tank ? TANK_R : P_R) - 0.05)) s = Math.max(0, BOTTOM - p.y);
     }
     if(s <= 0) return;
     scrollBy(s);
@@ -16554,6 +16606,19 @@ window.ARCADE = (function(){
       e.tx = left ? rnd(25, 60) : rnd(40, 75); e.ty = e.y + rnd(0, 12); e.wait = 0.3;
     }
     if(blockedAt(e.tx, e.ty, 2.4)){ e.tx = e.x; e.ty = Math.max(e.y, TOP + 4); }
+    g.foes.push(e);
+  }
+  /* from stage 3 a gunship flies in now and then (two at once from stage 6), but not once you're at the fort */
+  function airRaid(dt){
+    if(g.stage < 3 || g.fort || g.dist > STAGE_LEN - 260) return;
+    var n = 0;
+    for(var i = 0; i < g.foes.length; i++) if(g.foes[i].air) n++;
+    if(n >= (g.stage >= 6 ? 2 : 1)) return;                            /* the next one's countdown starts once there's room */
+    g.airCd -= dt;
+    if(g.airCd > 0) return;
+    g.airCd = rnd(20, 30) / stageK();
+    var e = makeFoe("gunship", rnd(15, 85), TOP - 7);
+    e.cd = 1.6;
     g.foes.push(e);
   }
   function pickSpot(e, p){
@@ -16582,7 +16647,7 @@ window.ARCADE = (function(){
       }
       /* they give way to you rather than stand on top of you, and back off when you get close */
       g.players.forEach(function(q){
-        if(!alive(q)) return;
+        if(!alive(q) || airborne(q)) return;
         var px = e.x - q.x, py = e.y - q.y, pd = Math.hypot(px, py);
         if(pd < FOE_GAP){ if(pd < 1e-6){ px = 0; py = -1; pd = 1; } e.x = q.x + px / pd * FOE_GAP; e.y = q.y + py / pd * FOE_GAP; }
         if(pd < 12 && Math.hypot(e.tx - q.x, e.ty - q.y) < 14){ e.tx = clamp(e.x + px / pd * 16, 5, W - 5); e.ty = clamp(e.y + py / pd * 16, TOP + 4, H - 6); e.wait = 0.4; }
@@ -16590,10 +16655,24 @@ window.ARCADE = (function(){
       e.cd -= dt;
       if(p && e.cd <= 0 && e.y > TOP + 1){
         if(e.kind === "rifle"){
-          if(dd > 8 && dd < 80 && clearLine(e.x, e.y - 1, p.x, p.y)){ shootAt(e.x + Math.cos(e.aim) * 2.5, e.y - 1 + Math.sin(e.aim) * 2.5, p, 0.1); e.cd = rnd(2.6, 4.2) / fireK(); e.pause = 0.35; }
+          if(dd > 8 && dd < 80 && (airborne(p) || clearLine(e.x, e.y - 1, p.x, p.y))){ shootAt(e.x + Math.cos(e.aim) * 2.5, e.y - 1 + Math.sin(e.aim) * 2.5, p, 0.1); e.cd = rnd(2.6, 4.2) / fireK(); e.pause = 0.35; }
           else e.cd = 0.4;
-        } else if(dd > 14 && dd < 70){ lob(e.x, e.y - 2, p.x + rnd(-3, 3), p.y + rnd(-3, 3)); e.cd = rnd(4, 6) / fireK(); e.pause = 0.5; }
+        } else if(dd > 14 && dd < 70 && !airborne(p)){ lob(e.x, e.y - 2, p.x + rnd(-3, 3), p.y + rnd(-3, 3)); e.cd = rnd(4, 6) / fireK(); e.pause = 0.5; }
         else e.cd = 0.5;
+      }
+      return;
+    }
+    /* a gunship hovers ahead of you, drifting side to side, and strafes you in bursts that fly over any cover; then it goes home */
+    if(e.air){
+      e.rotor += dt * 30; e.life -= dt;
+      if(e.life <= 0 || !p){ e.y -= GUNSHIP_SPEED * dt; if(e.y < TOP - 12) e.gone = true; return; }
+      var gx = clamp(p.x + Math.sin(e.t * 0.8) * 16, 8, W - 8), gy = clamp(p.y - 36, TOP + 7, H - 45), hx = gx - e.x, hy = gy - e.y, hd = Math.hypot(hx, hy);
+      if(hd > 0.3){ var mv = Math.min(hd, GUNSHIP_SPEED * dt); e.x += hx / hd * mv; e.y += hy / hd * mv; }
+      e.cd -= dt;
+      if(e.cd <= 0 && e.y > TOP + 3){
+        if(!e.burst) e.burst = 3;
+        shootAt(e.x + Math.cos(e.aim) * 4.5, e.y + Math.sin(e.aim) * 4.5, p, 0.07, true); e.burst--;
+        e.cd = e.burst ? 0.16 : rnd(2.4, 3.4) / fireK();
       }
       return;
     }
@@ -16615,7 +16694,7 @@ window.ARCADE = (function(){
     if(!p || e.cd > 0 || e.y < TOP + 2) return;
     var mx = e.x + Math.cos(e.aim) * 6, my = e.y + Math.sin(e.aim) * 5;
     if(!e.burst){
-      if(dd < 85 && clearLine(mx, my, p.x, p.y)) e.burst = 3;
+      if(dd < 85 && (airborne(p) || clearLine(mx, my, p.x, p.y))) e.burst = 3;
       else { e.cd = 0.5; return; }
     }
     shootAt(mx, my, p, 0.06); e.burst--;
@@ -16662,13 +16741,17 @@ window.ARCADE = (function(){
       p.inWater = inWater(p.x, p.y);
       p.fireCd -= dt;
       if(c.fire && p.fireCd <= 0 && fireP(p)) p.fireCd = FIRE_EVERY;
-      if(p.hopCd <= 0){ var tk = emptyTankAt(p.x, p.y, P_R + 0.6); if(tk && tk.burn <= 0) enterTank(p, tk); }
+      if(p.hopCd <= 0){ var tk = rideNear(p); if(tk) enterTank(p, tk); }
     }
     /* tanks: burning ones blow, empty ones left behind scroll away */
     for(i = g.tanks.length - 1; i >= 0; i--){
       var tn = g.tanks[i];
       if(tn.hit > 0) tn.hit -= dt;
       if(tn.recoil > 0) tn.recoil -= dt;
+      if(tn.kind === "heli"){
+        if(tn.rider !== null || tn.burn > 0) tn.rotor += dt * 40;
+        if(tn.burn > 0) tn.a += dt * 5;                                  /* going down in a spin */
+      }
       if(tn.burn > 0){
         tn.burn -= dt; tn.smoke -= dt;
         if(tn.smoke <= 0){ tn.smoke = 0.07; spark(tn.x + rnd(-2, 2), tn.y + rnd(-2, 2), 1, Math.random() < 0.5 ? "#5a5a52" : "#ff8a3a"); }
@@ -16678,10 +16761,11 @@ window.ARCADE = (function(){
     }
     autoScroll(dt);
     reinforce(dt);
+    airRaid(dt);
     for(i = g.foes.length - 1; i >= 0; i--){
       var e = g.foes[i];
       updateFoe(e, dt);
-      if(e.mob ? (e.y > H + 6 || e.x < -9 || e.x > W + 9) : e.y > H + 12) g.foes.splice(i, 1);
+      if(e.mob ? (e.y > H + 6 || e.x < -9 || e.x > W + 9) : e.air ? e.gone : e.y > H + 12) g.foes.splice(i, 1);
     }
     for(i = g.obs.length - 1; i >= 0; i--){ var o = g.obs[i]; if(o.y - (o.h ? o.h / 2 : o.r) > H + 4) g.obs.splice(i, 1); }
 
@@ -16693,7 +16777,7 @@ window.ARCADE = (function(){
         if(s.left <= 0 || s.x < -2 || s.x > W + 2 || s.y < TOP - 2 || s.y > H + 2){ gone = true; break; }
         var f = foeAt(s.x, s.y);
         if(f){ hurtFoe(f, 1, g.players[s.own]); gone = true; if(g.phase !== "playing") return; break; }
-        var ob = obsAt(s.x, s.y, 0);
+        var ob = s.air ? null : obsAt(s.x, s.y, 0);                     /* a helicopter's bullets fly over cover */
         if(ob){ if(ob.kind === "crate") openCrate(ob); else spark(s.x, s.y, 2, "#d8d0b0"); gone = true; break; }
       }
       if(gone) g.shots.splice(i, 1);
@@ -16704,20 +16788,28 @@ window.ARCADE = (function(){
       for(k = 0; k < sn; k++){
         sh.x += sh.vx * dt / sn; sh.y += sh.vy * dt / sn; sh.left -= sd / sn;
         if(sh.x < -2 || sh.x > W + 2 || sh.y < TOP - 2 || sh.y > H + 2){ sgone = true; break; }
-        if(sh.left <= 0 || foeAt(sh.x, sh.y) || obsAt(sh.x, sh.y, 0) || emptyTankAt(sh.x, sh.y, 0)){ boom = true; break; }
+        if(sh.left <= 0 || foeAt(sh.x, sh.y) || (!sh.air && (obsAt(sh.x, sh.y, 0) || emptyTankAt(sh.x, sh.y, 0)))){ boom = true; break; }
       }
-      if(boom || sgone){ g.shells.splice(i, 1); if(boom){ explode(sh.x, sh.y, sh.own); if(g.phase !== "playing") return; } }
+      if(boom || sgone){
+        g.shells.splice(i, 1);
+        if(boom){
+          var hitAir = foeAt(sh.x, sh.y);                                /* a direct hit on a gunship, or a blast on the ground */
+          if(hitAir && hitAir.air){ g.blasts.push({x:sh.x, y:sh.y, t:0, r:4}); spark(sh.x, sh.y, 10, "#ffb347"); hurtFoe(hitAir, 4, g.players[sh.own]); }
+          else explode(sh.x, sh.y, sh.own);
+          if(g.phase !== "playing") return;
+        }
+      }
     }
     /* their bullets */
     for(i = g.ebul.length - 1; i >= 0; i--){
       var b = g.ebul[i], bs = Math.hypot(b.vx, b.vy) * dt, bn = Math.ceil(bs / 1.4), bgone = false;
       for(k = 0; k < bn && !bgone; k++){
         b.x += b.vx * dt / bn; b.y += b.vy * dt / bn;
-        if(b.x < -2 || b.x > W + 2 || b.y < TOP - 4 || b.y > H + 2 || obsAt(b.x, b.y, 0) || emptyTankAt(b.x, b.y, 0.3)){ bgone = true; break; }
+        if(b.x < -2 || b.x > W + 2 || b.y < TOP - 4 || b.y > H + 2 || (!b.air && (obsAt(b.x, b.y, 0) || emptyTankAt(b.x, b.y, 0.3)))){ bgone = true; break; }
         for(var j = 0; j < g.players.length; j++){
           var q = g.players[j];
           if(!alive(q)) continue;
-          if(q.tank){ if(Math.hypot(q.tank.x - b.x, q.tank.y - b.y) < TANK_R){ tankHit(q.tank, 1); bgone = true; break; } continue; }   /* the tank takes it */
+          if(q.tank){ if(Math.hypot(q.tank.x - b.x, q.tank.y - b.y) < (q.tank.kind === "heli" ? HELI_R : TANK_R)){ tankHit(q.tank, 1); bgone = true; break; } continue; }   /* the tank takes it */
           if(q.inv <= 0 && Math.hypot(q.x - b.x, q.y - 1 - b.y) < 2.1){ killPlayer(q); bgone = true; break; }
         }
       }
@@ -16846,6 +16938,7 @@ window.ARCADE = (function(){
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); ctx.stroke();
   }
   function drawFoe(f){
+    if(f.air){ drawChopper(f.x, f.y, f.aim, f.rotor, true, f.hit > 0 ? "#efeadf" : "#7a8088", "#3a3e44", "#ff8a6a", "#d23a2a"); return; }
     if(f.mob){
       var a = f.aim, frame = Math.floor(f.walk * 7) % 2;
       if(Math.sin(a) < -0.2) drawGun(f.x, f.y - 1.6, a, 3.4, 0.8, "#1c1a10");                           /* aiming up: the gun's behind them */
@@ -16894,15 +16987,51 @@ window.ARCADE = (function(){
     ctx.fillStyle = "#3a4424"; circle(-0.3, 0, 1.6);
     ctx.fillStyle = t.rider !== null ? P_COL[t.rider] : "#111509"; circle(-0.5, 0, 0.95);   /* the hatch: open, or you in it */
     ctx.restore();
-    if(t.rider === null && t.burn <= 0) return;
-    var bx = t.x - 4, by = t.y - 8.4;                                    /* fuel and armour */
+    if(t.rider !== null || t.burn > 0) drawRideBars(t);
+  }
+  /* fuel and armour over whoever's driving or flying */
+  function drawRideBars(t){
+    var bx = t.x - 4, by = t.y - (t.kind === "heli" ? 11 : 8.4);
     ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(bx - 0.3, by - 0.3, 8.6, 2.6);
-    ctx.fillStyle = t.fuel < 6 && Math.floor(g.t * 6) % 2 ? PAL.hurt : "#ffb347"; ctx.fillRect(bx, by, 8 * t.fuel / TANK_FUEL, 0.8);
-    ctx.fillStyle = t.armor < TANK_ARMOR * 0.3 ? PAL.hurt : "#7ee04f"; ctx.fillRect(bx, by + 1.2, 8 * t.armor / TANK_ARMOR, 0.8);
+    ctx.fillStyle = t.fuel < 6 && Math.floor(g.t * 6) % 2 ? PAL.hurt : "#ffb347"; ctx.fillRect(bx, by, 8 * t.fuel / t.maxFuel, 0.8);
+    ctx.fillStyle = t.armor < t.maxArmor * 0.3 ? PAL.hurt : "#7ee04f"; ctx.fillRect(bx, by + 1.2, 8 * t.armor / t.maxArmor, 0.8);
     if(g.mode === 2 && t.rider !== null){
       ctx.fillStyle = P_COL[t.rider]; ctx.font = "800 2.6px 'JetBrains Mono', monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(String(t.rider + 1), t.x, by - 2);
     }
+  }
+  /* a helicopter from above: the nose along +x, a tail boom, and the rotor a blur when it's turning */
+  function drawChopper(x, y, a, rotor, up, body, dark, glass, mark){
+    var k;
+    if(up){
+      ctx.save(); ctx.translate(x + 2.6, y + 4.6); ctx.rotate(a); ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.beginPath(); ctx.ellipse(0, 0, 4, 2.3, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(-8.6, -0.5, 5, 1); ctx.restore();
+    }
+    ctx.save(); ctx.translate(x, up ? y - 1.5 : y); ctx.rotate(a);
+    if(!up){ ctx.fillStyle = "#1e1e1a"; ctx.fillRect(-3, -2.9, 6.4, 0.5); ctx.fillRect(-3, 2.4, 6.4, 0.5); }     /* skids */
+    ctx.fillStyle = dark; ctx.fillRect(-8.6, -0.55, 6, 1.1); ctx.fillRect(-9.2, -1.9, 1, 3.8);
+    ctx.fillStyle = body; ctx.strokeStyle = dark; ctx.lineWidth = 0.4;
+    ctx.beginPath(); ctx.ellipse(0, 0, 4.3, 2.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = glass; ctx.beginPath(); ctx.ellipse(2.5, 0, 1.6, 1.55, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = mark; circle(-1.4, 0, 0.9);
+    if(up){ ctx.globalAlpha = 0.07; ctx.fillStyle = "#e8e8d8"; circle(0, 0, 6.2); ctx.globalAlpha = 1; }
+    ctx.strokeStyle = "rgba(20,20,16,0.75)"; ctx.lineWidth = 0.38;
+    for(k = 0; k < 2; k++){
+      var ra = (up ? rotor : 0.6) + k * Math.PI / 2;
+      ctx.beginPath(); ctx.moveTo(-Math.cos(ra) * 6.2, -Math.sin(ra) * 6.2); ctx.lineTo(Math.cos(ra) * 6.2, Math.sin(ra) * 6.2); ctx.stroke();
+    }
+    ctx.fillStyle = "#26261f"; circle(0, 0, 0.6);
+    ctx.restore();
+  }
+  function drawHeli(t, up){
+    var burnFlash = t.burn > 0 && Math.floor(t.burn * 8) % 2 === 0;
+    drawChopper(t.x, t.y, t.a, t.rotor, up, t.hit > 0 ? "#efeadf" : burnFlash ? "#d0603e" : "#8a9c52", "#4a5a2a", "#a8e0ee", t.rider !== null ? P_COL[t.rider] : "#111509");
+    if(t.rider !== null || t.burn > 0) drawRideBars(t);
+  }
+  function drawPad(o){
+    ctx.fillStyle = "#3a5232"; circle(o.x, o.y, o.r);
+    ctx.strokeStyle = "#cfc6a2"; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.arc(o.x, o.y, o.r - 0.6, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#cfc6a2"; ctx.fillRect(o.x - 2.2, o.y - 2.6, 0.9, 5.2); ctx.fillRect(o.x + 1.3, o.y - 2.6, 0.9, 5.2); ctx.fillRect(o.x - 1.3, o.y - 0.45, 2.6, 0.9);
   }
   function drawPlayer(p){
     var front = p.fy > 0.45, a = Math.atan2(p.fy, p.fx), frame = Math.floor(p.walk * 7) % 2, swap = P_SWAP[p.id];
@@ -16952,7 +17081,7 @@ window.ARCADE = (function(){
     g.players.forEach(function(p){
       var right = p.id === 1, x = right ? W - 2 : 2, y = H - 2.2;
       var txt = (g.mode === 2 ? "P" + (p.id + 1) + " " + p.score.toLocaleString() + "  " : "") +
-                (p.out ? "out" : p.tank ? "tank  fuel " + Math.ceil(p.tank.fuel) : "\u25cf " + p.nades + (p.power ? (p.power === 2 ? "  \u2605\u2605" : "  \u2605") : ""));
+                (p.out ? "out" : p.tank ? (p.tank.kind === "heli" ? "heli" : "tank") + "  fuel " + Math.ceil(p.tank.fuel) : "\u25cf " + p.nades + (p.power ? (p.power === 2 ? "  \u2605\u2605" : "  \u2605") : ""));
       var bw = Math.max(30, ctx.measureText(txt).width + 4);
       ctx.globalAlpha = 0.78; ctx.fillStyle = "rgba(10,16,9,0.7)"; ctx.fillRect(right ? W - bw : 0, H - 4.4, bw, 4.4); ctx.globalAlpha = 1;
       ctx.textAlign = right ? "right" : "left";
@@ -16968,14 +17097,15 @@ window.ARCADE = (function(){
     ctx.save(); ctx.beginPath(); ctx.rect(-4, TOP, W + 8, H - TOP + 4); ctx.clip();
     drawGround();
     for(i = 0; i < g.obs.length; i++) if(g.obs[i].kind === "water") drawWater(g.obs[i]);
+    for(i = 0; i < g.obs.length; i++) if(g.obs[i].kind === "pad") drawPad(g.obs[i]);
     for(i = 0; i < g.obs.length; i++) if(g.obs[i].kind === "tree") drawTreeShadow(g.obs[i]);
     for(i = 0; i < g.obs.length; i++){
       var o = g.obs[i];
       if(o.kind === "rock") drawRock(o); else if(o.kind === "sand") drawSand(o); else if(o.kind === "crate") drawCrate(o); else if(o.kind === "wall") drawWall(o);
     }
     for(i = 0; i < g.items.length; i++) drawItem(g.items[i]);
-    for(i = 0; i < g.foes.length; i++) if(!g.foes[i].mob) drawFoe(g.foes[i]);
-    for(i = 0; i < g.tanks.length; i++) drawTank(g.tanks[i]);
+    for(i = 0; i < g.foes.length; i++) if(!g.foes[i].mob && !g.foes[i].air) drawFoe(g.foes[i]);
+    for(i = 0; i < g.tanks.length; i++){ var tv = g.tanks[i]; if(tv.kind === "tank") drawTank(tv); else if(tv.rider === null && tv.burn <= 0) drawHeli(tv, false); }
     for(i = 0; i < g.foes.length; i++) if(g.foes[i].mob) drawFoe(g.foes[i]);
     for(i = 0; i < g.players.length; i++){ var p = g.players[i]; if(!p.out && p.dead <= 0 && !p.tank) drawPlayer(p); }
     ctx.strokeStyle = PAL.shot; ctx.lineWidth = 0.6; ctx.lineCap = "round";
@@ -16991,6 +17121,8 @@ window.ARCADE = (function(){
     ctx.fillStyle = PAL.ebul;
     for(i = 0; i < g.ebul.length; i++) circle(g.ebul[i].x, g.ebul[i].y, 0.75);
     for(i = 0; i < g.obs.length; i++) if(g.obs[i].kind === "tree") drawCanopy(g.obs[i]);
+    for(i = 0; i < g.tanks.length; i++){ var th = g.tanks[i]; if(th.kind === "heli" && (th.rider !== null || th.burn > 0)) drawHeli(th, true); }   /* over the trees */
+    for(i = 0; i < g.foes.length; i++) if(g.foes[i].air) drawFoe(g.foes[i]);
     for(i = 0; i < g.nades.length; i++) drawNade(g.nades[i]);
     for(i = 0; i < g.blasts.length; i++) drawBlast(g.blasts[i]);
     for(i = 0; i < g.rings.length; i++){

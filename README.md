@@ -384,6 +384,15 @@ and the jungle scrolls down to meet you.
   way go under the tracks. Bullets and grenades wear down its armour instead of you, and it
   burns fuel. When either runs out it catches fire, and you have 2.5 seconds to jump out (tap
   the tank, or E / comma) before it blows. Climb out any time and it waits for you.
+- From stage 3 a helicopter waits on a pad (one for each player). Walk onto it to take off: it
+  flies over trees, water and walls, its guns fire over cover, and a tap fires a pair of
+  rockets. Grenades can't reach it, but bullets can; it has 12 armour and 25 seconds of fuel
+  against a tank's 20 and 30, and goes down in a spin when either runs out. Tap it to drop out
+  onto the ground below.
+- Enemy gunships fly in from stage 3 (two at once from stage 6, none once the fort is in
+  sight): they hover ahead of you, drift side to side and strafe you in bursts that fly over
+  any cover, then head home after about 20 seconds. They take 10 bullets, or 4 from a shell or
+  rocket, and grenades can't touch them: 2,000.
 - Each stage is 1,500 units long and ends at a fort: a wall with two gun towers (1,000 each)
   and a gate that takes 30 hits (a grenade counts as 6). Blow the gate (3,000) to clear the
   stage for a bonus of 2,000 plus 1,000 a stage, then on to a fresh stretch of jungle where the
