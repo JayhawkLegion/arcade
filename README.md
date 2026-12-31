@@ -1,6 +1,6 @@
 # Arcade
 
-Twenty small arcade games that run in a browser, built to be played with one thumb on a phone.
+Twenty-one small arcade games that run in a browser, built to be played with one thumb on a phone.
 
 Everything lives in **one self-contained `index.html`** — no build step, no package manager,
 no dependencies. The only thing fetched from the network is a Google Fonts stylesheet, and
@@ -8,7 +8,7 @@ the games play fine without it in fallback fonts.
 
 ## The games
 
-A menu offers all twenty, each card showing the shared top score and initials under its picture.
+A menu offers all twenty-one, each card showing the shared top score and initials under its picture.
 Picking a game, from its card or from the ☰ menu in the top-left corner, opens it **full screen**:
 the board fills the screen under a slim bar holding the ☰ games menu, `← Games` and an
 `Exit full screen` toggle that brings the settings back.
@@ -403,6 +403,36 @@ and the jungle scrolls down to meet you.
   the jungle waits. Two-player games stay off the high-score board.
 
 Tunable: troops, enemy fire, starting grenades, supply crates, lives.
+
+### Lemonade Rush 2.0
+
+A separate sequel to Lemonade Rush, with three different bars to run in turn and a shell game
+with shaken cans between rounds. Customers start slower than in the first game, but more of them
+come in.
+
+- Every bar has its own keg of lemonade across from its end. Tap a keg and you go to that bar and
+  fill a glass; the moment it's full (under half a second) it slides away down the bar. Tap a bar
+  itself to go there without pouring, ready to catch an empty. Empty-handed, tap further along
+  your bar to walk out for a tip or to meet an empty early. On a keyboard, Up and Down change
+  bars, Space pours, and Right and Left walk along a bar.
+- Serving, catching, tips and losing a life work as in Lemonade Rush: 50 when a customer catches
+  a glass, 100 for each empty you catch, 100 for each happy customer, 250 for a tip, and a life
+  lost if a customer reaches your end, an empty smashes, or a glass slides out of the door.
+- The three bars: the Corner Stand (four long bars), the Boardwalk (short at the top and longer
+  down the screen, each with its keg at its own end, so you run across as well as up and down),
+  and the Back Porch (flipped: you're on the right, sliding glasses to the left). Each bar starts
+  with 13 customers. Clearing one pays 500 plus 100 for each bar cleared so far, this one
+  included.
+- After the Back Porch comes the can game. The bartender shakes every can on the table but one,
+  then shuffles them, passing them in front of and behind each other. Tap the one he didn't
+  shake for 3,000 times the round. Open a shaken one and it sprays lemonade everywhere: no bonus,
+  but no life lost. The first round has six slow swaps; each round adds two and goes about 18%
+  faster, and from round 3 two pairs sometimes swap at once.
+- Then the three bars come round again: three more customers each, walking 15% faster (up to
+  3.4 times), coming in more often, more of them staying for another drink, and the Boardwalk's
+  bars 10% shorter each round (down to 60%). Another life every 20,000.
+
+Tunable: customer speed, crowd, slide speed, thirst, lives.
 
 ## High scores
 
