@@ -2591,7 +2591,7 @@ button.act:disabled{opacity:.45; cursor:default}
     </div>
     <div>
       <h3>Grenades</h3>
-      <p>A quick tap throws a grenade the way you're facing. It always lands the same distance ahead, about a third of the way up the screen, flies over cover and blows up what's around where it lands. While it's in the air a cross in your colour marks where it'll land, with a dashed ring for how far the blast reaches, and its shadow shows where it is over the ground. A scorch and a cross stay where it went off for a couple of seconds, so you can see how far off a miss was. Riflemen are <code>100</code>, grenadiers <code>200</code>, bunkers <code>500</code>. Watch for the red ring where theirs will land, and get out of it.</p>
+      <p>A quick tap throws a grenade the way you're facing. It always lands the same distance ahead, about a third of the way up the screen, flies over cover and blows up what's around where it lands. A target in your colour always sits where it would land, so line it up before you tap; it's there whenever you can throw. While it's in the air a cross in your colour marks where it'll land, with a dashed ring for how far the blast reaches, and its shadow shows where it is over the ground. A scorch and a cross stay where it went off for a couple of seconds, so you can see how far off a miss was. Riflemen are <code>100</code>, grenadiers <code>200</code>, bunkers <code>500</code>. Watch for the red ring where theirs will land, and get out of it.</p>
     </div>
     <div>
       <h3>Tanks</h3>
@@ -16435,10 +16435,13 @@ window.ARCADE = (function(){
     }
     return true;
   }
+  /* where a grenade thrown from here would land: always NADE_RANGE ahead, the way you're facing */
+  function aimAt(p){ return {x:clamp(p.x + p.fx * NADE_RANGE, 3, W - 3), y:clamp(p.y + p.fy * NADE_RANGE, TOP + 2, H - 2)}; }
+  function canThrow(p){ return alive(p) && !p.tank && p.nades > 0 && !p.inWater; }
   function throwNade(p){
-    if(!alive(p) || p.nades <= 0 || p.inWater) return false;
+    if(!canThrow(p)) return false;
     p.nades--;
-    var tx = clamp(p.x + p.fx * NADE_RANGE, 3, W - 3), ty = clamp(p.y + p.fy * NADE_RANGE, TOP + 2, H - 2);
+    var aim = aimAt(p), tx = aim.x, ty = aim.y;
     var hx = p.x + (p.fx >= 0 ? 2 : -2) + p.fx * 0.6, hy = p.y - 1.4 + p.fy * 0.8;   /* out of the hand on the side you're throwing */
     g.nades.push({x0:hx, y0:hy, x1:tx, y1:ty, t:0, T:NADE_TIME, own:p.id});
     return true;
@@ -17205,6 +17208,19 @@ window.ARCADE = (function(){
     ctx.fillStyle = "#fff"; circle(gx + 0.55, gy - 1.5, 0.22);
     ctx.globalAlpha = 1;
   }
+  /* where a grenade would land if you threw one now: corner brackets, a dot, and a faint ring for the blast's reach */
+  function drawAim(p){
+    var a = aimAt(p), r = 2.3, k = 0.9, col = P_COL[p.id], sx, sy, j;
+    ctx.strokeStyle = col; ctx.lineWidth = 0.25; ctx.globalAlpha = 0.16; ctx.setLineDash([1, 1.2]);
+    ctx.beginPath(); ctx.arc(a.x, a.y, BLAST_R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = 0.6; ctx.lineWidth = 0.35;
+    for(j = 0; j < 4; j++){
+      sx = j % 2 ? 1 : -1; sy = j < 2 ? -1 : 1;
+      ctx.beginPath(); ctx.moveTo(a.x + sx * r, a.y + sy * (r - k)); ctx.lineTo(a.x + sx * r, a.y + sy * r); ctx.lineTo(a.x + sx * (r - k), a.y + sy * r); ctx.stroke();
+    }
+    ctx.fillStyle = col; circle(a.x, a.y, 0.35);
+    ctx.globalAlpha = 1;
+  }
   /* where your blast went off: a scorch on the ground and a cross in your colour, fading */
   function drawScorch(m){
     var a = Math.max(0, 1 - m.t / SCORCH_LIFE), c = 1.4;
@@ -17270,6 +17286,7 @@ window.ARCADE = (function(){
     for(i = 0; i < g.obs.length; i++) if(g.obs[i].kind === "tree") drawCanopy(g.obs[i]);
     for(i = 0; i < g.tanks.length; i++){ var th = g.tanks[i]; if(th.kind === "heli" && (th.rider !== null || th.burn > 0)) drawHeli(th, true); }   /* over the trees */
     for(i = 0; i < g.foes.length; i++) if(g.foes[i].air) drawFoe(g.foes[i]);
+    if(g.phase === "playing") for(i = 0; i < g.players.length; i++) if(canThrow(g.players[i])) drawAim(g.players[i]);
     for(i = 0; i < g.nades.length; i++) drawNade(g.nades[i]);
     for(i = 0; i < g.blasts.length; i++) drawBlast(g.blasts[i]);
     for(i = 0; i < g.rings.length; i++){

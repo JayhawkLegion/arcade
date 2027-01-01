@@ -370,7 +370,8 @@ and the jungle scrolls down to meet you.
 - Drag to move; you fire the way you move for as long as your thumb is down, and keep facing
   that way when you stop. A quick tap throws a grenade the way you're facing; it always lands
   34 units ahead (about a third of the way up the screen), flies over cover and blows up whatever
-  is near where it lands. In flight a cross in your colour marks the landing spot, with a dashed
+  is near where it lands. Whenever you can throw, a target in your colour sits where a grenade
+  would land, so you can line it up first. In flight a cross in your colour marks the landing spot, with a dashed
   ring for the blast's reach and a shadow tracking it over the ground; a scorch and cross stay
   for a couple of seconds where it went off, so you can see how far off a miss was. On a keyboard: player 1 uses W A S D, F to fire
   and G for a grenade; player 2 the arrows, Enter and the full stop. On your own either set
