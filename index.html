@@ -2591,7 +2591,7 @@ button.act:disabled{opacity:.45; cursor:default}
     </div>
     <div>
       <h3>Grenades</h3>
-      <p>A quick tap throws a grenade the way you're facing. It flies over cover and blows up what's around where it lands. Riflemen are <code>100</code>, grenadiers <code>200</code>, bunkers <code>500</code>. Watch for the red ring where theirs will land, and get out of it.</p>
+      <p>A quick tap throws a grenade the way you're facing. It always lands the same distance ahead, about a third of the way up the screen, flies over cover and blows up what's around where it lands. While it's in the air a cross in your colour marks where it'll land, with a dashed ring for how far the blast reaches, and its shadow shows where it is over the ground. A scorch and a cross stay where it went off for a couple of seconds, so you can see how far off a miss was. Riflemen are <code>100</code>, grenadiers <code>200</code>, bunkers <code>500</code>. Watch for the red ring where theirs will land, and get out of it.</p>
     </div>
     <div>
       <h3>Tanks</h3>
@@ -16060,6 +16060,7 @@ window.ARCADE = (function(){
   /* helicopters: on a pad from stage 3; they fly over everything, and so do their guns and rockets. Enemy gunships from stage 3 */
   var HELI_R = 4.2, HELI_SPEED = 34, HELI_TURN = 6, HELI_FUEL = 25, HELI_ARMOR = 12, ROCKET_SPEED = 95, ROCKET_RANGE = 50, ROCKET_EVERY = 0.8;
   var GUNSHIP_SPEED = 22;
+  var SCORCH_LIFE = 2.5;                                              /* how long the mark of your blast stays on the ground */
   var STAGE_LEN = 1500, EXTRA_AT = 20000, RESPAWN = 1.6, TAP_MS = 230;
   var PTS = {rifle:100, grenadier:200, bunker:500, turret:1000, gate:3000, medal:1000, gunship:2000};
   var FOE = {rifle:{r:2.3, hp:1}, grenadier:{r:2.3, hp:1}, bunker:{w:10, h:7, hp:5}, turret:{r:4.2, hp:8}, gate:{w:22, h:14, hp:30}, gunship:{r:4.5, hp:10}};
@@ -16245,14 +16246,14 @@ window.ARCADE = (function(){
   }
   function newGame(mode){
     var st = {phase:"ready", mode:mode || 1, stage:1, t:0, dist:0, overT:0, players:[], feats:[], obs:[], foes:[], shots:[], ebul:[], nades:[],
-              items:[], blasts:[], sparks:[], rings:[], pops:[], banner:null, pause:0, reCd:3, fort:false, kills:0, tanks:[], shells:[], airCd:20};
+              items:[], blasts:[], scorch:[], sparks:[], rings:[], pops:[], banner:null, pause:0, reCd:3, fort:false, kills:0, tanks:[], shells:[], airCd:20};
     st.players.push(newPlayer(0, st.mode === 2 ? 38 : 50));
     if(st.mode === 2) st.players.push(newPlayer(1, 62));
     return st;
   }
   /* the start of a stage: a fresh stretch of jungle, everyone back at the bottom */
   function setupStage(){
-    g.dist = 0; g.tanks = []; g.shells = []; g.feats = buildStage(); g.obs = []; g.foes = []; g.shots = []; g.ebul = []; g.nades = []; g.items = []; g.blasts = [];
+    g.dist = 0; g.tanks = []; g.shells = []; g.feats = buildStage(); g.obs = []; g.foes = []; g.shots = []; g.ebul = []; g.nades = []; g.items = []; g.blasts = []; g.scorch = [];
     g.fort = false; g.reCd = 3; g.airCd = rnd(14, 22);
     g.players.forEach(function(p, i){
       p.x = g.mode === 2 ? (i ? 62 : 38) : 50; p.y = H - 16; p.fx = 0; p.fy = -1; p.inv = 1.5; p.fireCd = 0; p.inWater = false; p.tank = null; p.hopCd = 0;
@@ -16438,7 +16439,8 @@ window.ARCADE = (function(){
     if(!alive(p) || p.nades <= 0 || p.inWater) return false;
     p.nades--;
     var tx = clamp(p.x + p.fx * NADE_RANGE, 3, W - 3), ty = clamp(p.y + p.fy * NADE_RANGE, TOP + 2, H - 2);
-    g.nades.push({x0:p.x, y0:p.y - 2, x1:tx, y1:ty, t:0, T:NADE_TIME, own:p.id});
+    var hx = p.x + (p.fx >= 0 ? 2 : -2) + p.fx * 0.6, hy = p.y - 1.4 + p.fy * 0.8;   /* out of the hand on the side you're throwing */
+    g.nades.push({x0:hx, y0:hy, x1:tx, y1:ty, t:0, T:NADE_TIME, own:p.id});
     return true;
   }
   function special(p){ return p.tank ? fireShell(p) : throwNade(p); }
@@ -16456,6 +16458,7 @@ window.ARCADE = (function(){
   function explode(x, y, own){
     var R = own >= 0 ? BLAST_R : EBLAST_R, i;
     g.blasts.push({x:x, y:y, t:0, r:R});
+    if(own >= 0) g.scorch.push({x:x, y:y, t:0, c:P_COL[own]});
     spark(x, y, 18, "#ffb347"); spark(x, y, 8, "#fff3c0");
     shake = RM ? 0 : Math.max(shake, own >= 0 ? 2.5 : 2);
     if(own >= 0){
@@ -16681,7 +16684,7 @@ window.ARCADE = (function(){
   /* ---------- moving the jungle down as you push up ---------- */
   function scrollBy(s){
     g.dist += s;
-    var lists = [g.players, g.foes, g.shots, g.ebul, g.obs, g.items, g.blasts, g.sparks, g.rings, g.pops, g.tanks, g.shells], i, j;
+    var lists = [g.players, g.foes, g.shots, g.ebul, g.obs, g.items, g.blasts, g.scorch, g.sparks, g.rings, g.pops, g.tanks, g.shells], i, j;
     for(i = 0; i < lists.length; i++) for(j = 0; j < lists[i].length; j++) lists[i][j].y += s;
     for(j = 0; j < g.nades.length; j++){ g.nades[j].y0 += s; g.nades[j].y1 += s; }
     spawnDue();
@@ -16833,6 +16836,7 @@ window.ARCADE = (function(){
     for(i = g.rings.length - 1; i >= 0; i--){ g.rings[i].t += dt; if(g.rings[i].t > 0.5) g.rings.splice(i, 1); }
     for(i = g.pops.length - 1; i >= 0; i--){ g.pops[i].age += dt; if(g.pops[i].age > 1.1) g.pops.splice(i, 1); }
     for(i = g.blasts.length - 1; i >= 0; i--){ g.blasts[i].t += dt; if(g.blasts[i].t > 0.5) g.blasts.splice(i, 1); }
+    for(i = g.scorch.length - 1; i >= 0; i--){ g.scorch[i].t += dt; if(g.scorch[i].t > SCORCH_LIFE) g.scorch.splice(i, 1); }
     if(g.banner){ g.banner.t -= dt; if(g.banner.t <= 0) g.banner = null; }
     if(g.phase === "ready") return;
     if(g.phase === "over"){ g.overT += dt; return; }
@@ -17170,15 +17174,45 @@ window.ARCADE = (function(){
     ctx.fillStyle = "#fff"; ctx.font = "800 3px 'JetBrains Mono', monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(it.kind === "M" ? "\u2605" : it.kind, it.x, it.y - 0.5 + bob);
   }
+  function nadeAt(n, f){
+    return {x:n.x0 + (n.x1 - n.x0) * f, y:n.y0 + (n.y1 - n.y0) * f, h:Math.sin(Math.PI * f) * (6 + Math.hypot(n.x1 - n.x0, n.y1 - n.y0) * 0.12)};
+  }
   function drawNade(n){
-    var f = Math.min(1, n.t / n.T), x = n.x0 + (n.x1 - n.x0) * f, y = n.y0 + (n.y1 - n.y0) * f, hgt = Math.sin(Math.PI * f) * (6 + Math.hypot(n.x1 - n.x0, n.y1 - n.y0) * 0.12);
-    if(n.own < 0){                                                     /* where theirs will land */
+    var f = Math.min(1, n.t / n.T), q = nadeAt(n, f), mine = n.own >= 0, col = mine ? P_COL[n.own] : PAL.hurt, k, tq, c;
+    if(!mine){                                                         /* where theirs will land */
       ctx.strokeStyle = PAL.hurt; ctx.lineWidth = 0.35; ctx.globalAlpha = 0.45 + 0.4 * Math.sin(g.t * 14);
       ctx.beginPath(); ctx.arc(n.x1, n.y1, EBLAST_R * (0.6 + 0.4 * f), 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+    } else {
+      /* yours: the spot it's heading for, and how far the blast will reach */
+      ctx.strokeStyle = col; ctx.lineWidth = 0.3; ctx.globalAlpha = 0.5; ctx.setLineDash([1.2, 1]);
+      ctx.beginPath(); ctx.arc(n.x1, n.y1, BLAST_R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 0.95; ctx.lineWidth = 0.45; c = 1.8;
+      ctx.beginPath(); ctx.moveTo(n.x1 - c, n.y1); ctx.lineTo(n.x1 + c, n.y1); ctx.moveTo(n.x1, n.y1 - c); ctx.lineTo(n.x1, n.y1 + c); ctx.stroke();
+      /* the arc it has flown so far */
+      ctx.fillStyle = col;
+      for(k = 0.04; k < f; k += 0.06){ tq = nadeAt(n, k); ctx.globalAlpha = 0.25 + 0.55 * k / f; circle(tq.x, tq.y - tq.h, 0.34); }
+      ctx.globalAlpha = 1;
     }
-    ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.beginPath(); ctx.ellipse(x, y, 0.9, 0.4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = n.own < 0 ? "#3a3a2a" : "#2f4a22"; circle(x, y - hgt, 0.95);
-    ctx.fillStyle = "#9a9a80"; ctx.fillRect(x - 0.25, y - hgt - 1.3, 0.5, 0.5);
+    /* its shadow on the ground, under where it is: small and dark as it comes down */
+    ctx.fillStyle = "rgba(0,0,0," + (0.7 - q.h * 0.02).toFixed(3) + ")";
+    ctx.beginPath(); ctx.ellipse(q.x, q.y, 1.3 + q.h * 0.04, 0.6 + q.h * 0.02, 0, 0, Math.PI * 2); ctx.fill();
+    var gx = q.x, gy = q.y - q.h;
+    ctx.fillStyle = mine ? "#5f8a36" : "#4a4a3a"; circle(gx, gy, 1.1);
+    ctx.strokeStyle = mine ? "#eef4d2" : "#f0d8c8"; ctx.lineWidth = 0.3; ctx.beginPath(); ctx.arc(gx, gy, 1.1, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#cfcfb8"; ctx.fillRect(gx - 0.3, gy - 1.6, 0.6, 0.6);
+    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(g.t * 40 + n.x0);          /* the fuse */
+    ctx.fillStyle = col; circle(gx + 0.55, gy - 1.5, 0.55);
+    ctx.fillStyle = "#fff"; circle(gx + 0.55, gy - 1.5, 0.22);
+    ctx.globalAlpha = 1;
+  }
+  /* where your blast went off: a scorch on the ground and a cross in your colour, fading */
+  function drawScorch(m){
+    var a = Math.max(0, 1 - m.t / SCORCH_LIFE), c = 1.4;
+    ctx.globalAlpha = 0.5 * a; ctx.fillStyle = "#120d08";
+    ctx.beginPath(); ctx.ellipse(m.x, m.y, 3.2, 2.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.9 * a; ctx.strokeStyle = m.c; ctx.lineWidth = 0.4;
+    ctx.beginPath(); ctx.moveTo(m.x - c, m.y - c); ctx.lineTo(m.x + c, m.y + c); ctx.moveTo(m.x + c, m.y - c); ctx.lineTo(m.x - c, m.y + c); ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   function drawBlast(b){
     var f = b.t / 0.5;
@@ -17210,6 +17244,7 @@ window.ARCADE = (function(){
     drawGround();
     for(i = 0; i < g.obs.length; i++) if(g.obs[i].kind === "water") drawWater(g.obs[i]);
     for(i = 0; i < g.obs.length; i++) if(g.obs[i].kind === "pad") drawPad(g.obs[i]);
+    for(i = 0; i < g.scorch.length; i++) drawScorch(g.scorch[i]);
     for(i = 0; i < g.obs.length; i++) if(g.obs[i].kind === "tree") drawTreeShadow(g.obs[i]);
     for(i = 0; i < g.obs.length; i++){
       var o = g.obs[i];

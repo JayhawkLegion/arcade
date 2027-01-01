@@ -368,8 +368,11 @@ games, for one player or two together. You push up the screen through the jungle
 and the jungle scrolls down to meet you.
 
 - Drag to move; you fire the way you move for as long as your thumb is down, and keep facing
-  that way when you stop. A quick tap throws a grenade the way you're facing; it flies over cover
-  and blows up whatever is near where it lands. On a keyboard: player 1 uses W A S D, F to fire
+  that way when you stop. A quick tap throws a grenade the way you're facing; it always lands
+  34 units ahead (about a third of the way up the screen), flies over cover and blows up whatever
+  is near where it lands. In flight a cross in your colour marks the landing spot, with a dashed
+  ring for the blast's reach and a shadow tracking it over the ground; a scorch and cross stay
+  for a couple of seconds where it went off, so you can see how far off a miss was. On a keyboard: player 1 uses W A S D, F to fire
   and G for a grenade; player 2 the arrows, Enter and the full stop. On your own either set
   works, and Space fires.
 - Enemy riflemen (100) shoot at you, grenadiers (200) lob grenades that land where you were
