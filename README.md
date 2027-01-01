@@ -1,6 +1,6 @@
 # Arcade
 
-Twenty-one small arcade games that run in a browser, built to be played with one thumb on a phone.
+Twenty-two small arcade games that run in a browser, built to be played with one thumb on a phone.
 
 Everything lives in **one self-contained `index.html`** — no build step, no package manager,
 no dependencies. The only thing fetched from the network is a Google Fonts stylesheet, and
@@ -8,7 +8,7 @@ the games play fine without it in fallback fonts.
 
 ## The games
 
-A menu offers all twenty-one, each card showing the shared top score and initials under its picture.
+A menu offers all twenty-two, each card showing the shared top score and initials under its picture.
 Picking a game, from its card or from the ☰ menu in the top-left corner, opens it **full screen**:
 the board fills the screen under a slim bar holding the ☰ games menu, `← Games` and an
 `Exit full screen` toggle that brings the settings back.
@@ -437,6 +437,22 @@ come in.
   bars 10% shorter each round (down to 60%). Another life every 20,000.
 
 Tunable: customer speed, crowd, slide speed, thirst, lives.
+
+### Thicket 2.0
+
+Thicket redrawn in the owner's own chunky pixel art: the commandos, riflemen and grenadiers, the
+tank and both helicopters, the bunker, gun towers, wall and gate, the crates and pickups, and the
+trees, rocks, sandbags and river are all pictures now rather than shapes drawn in code. Everything
+else plays exactly as Thicket does, with its own high score and its own place on the board.
+
+- **The pictures** are built into `index.html` as data, so the game still works offline and in
+  the Artifact copy. If one ever fails to load, the original Thicket drawing stands in for it.
+- **What the game still draws itself:** rifle and gun barrels (so they can aim), helicopter
+  rotors (so they can spin), shadows, hit flashes and burning, the fuel and armour bars, and
+  all the grenade, aim and blast markers.
+- **Grenadiers** are the rifleman picture recoloured grey, so they're easy to tell apart.
+
+Tunable: troops, enemy fire, starting grenades, supply crates, lives.
 
 ## High scores
 
